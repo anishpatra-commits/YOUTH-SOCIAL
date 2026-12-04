@@ -39,6 +39,16 @@ service cloud.firestore {
         && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 100));
     }
 
+    function isDemoParent() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active_demo_role == 'parent';
+    }
+
+    function isDemoAdmin() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active_demo_role == 'admin';
+    }
+
     // Entity Validators
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'display_handle', 'age_band', 'active_demo_role', 'consent_state', 'created_at', 'updated_at'])
@@ -47,7 +57,7 @@ service cloud.firestore {
         && data.uid == request.auth.uid
         && isStringBounded(data.display_handle, 1, 60)
         && data.age_band in ['14-15', '16-17', 'parent_guardian']
-        && data.active_demo_role in ['teen', 'parent']
+        && data.active_demo_role in ['teen', 'parent', 'admin']
         && data.consent_state in ['demo_verified', 'pending', 'verified']
         && data.created_at is timestamp
         && data.updated_at is timestamp;
@@ -155,16 +165,20 @@ service cloud.firestore {
           'max_risk_score', 'confidence', 'created_at'
         ])
         && data.keys().hasOnly([
-          'owner_id', 'target_type', 'action_taken', 'flagged_reasons',
-          'max_risk_score', 'confidence', 'created_at'
+          'owner_id', 'target_type', 'project_id', 'excerpt', 'action_taken', 'flagged_reasons',
+          'max_risk_score', 'confidence', 'review_status', 'reviewer_note', 'reviewed_at', 'created_at'
         ])
         && isValidId(data.owner_id)
-        && data.owner_id == request.auth.uid
-        && data.target_type in ['study_post', 'study_material']
+        && data.target_type in ['study_post', 'study_material', 'circle_project']
+        && (!('project_id' in data) || isStringBounded(data.project_id, 0, 128))
+        && (!('excerpt' in data) || isStringBounded(data.excerpt, 0, 300))
         && data.action_taken in ['blocked_pii', 'held_bullying', 'held_safety', 'crisis_escalation']
         && isValidStringList(data.flagged_reasons, 1, 10)
         && data.max_risk_score is number && data.max_risk_score >= 0 && data.max_risk_score <= 1
         && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && (!('review_status' in data) || data.review_status in ['pending', 'approved', 'rejected', 'resolved_blocked'])
+        && (!('reviewer_note' in data) || isStringBounded(data.reviewer_note, 0, 280))
+        && (!('reviewed_at' in data) || data.reviewed_at == null || data.reviewed_at is timestamp)
         && data.created_at is timestamp;
     }
 
@@ -303,7 +317,7 @@ service cloud.firestore {
         && incoming().created_at == existing().created_at
         && incoming().updated_at == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['display_handle', 'age_band', 'active_demo_role', 'updated_at']);
-      allow delete: if false;
+      allow delete: if isSignedIn() && isValidId(uid) && isDemoParent() && request.auth.uid == uid;
     }
 
     // Parent Links collection
@@ -317,7 +331,8 @@ service cloud.firestore {
         && incoming().relationship_status == 'verified'
         && incoming().created_at == request.time
         && incoming().verified_at == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(linkId) && isDemoParent() && existing().parent_id == request.auth.uid;
     }
 
     // Study Sessions collection
@@ -356,7 +371,7 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(postId) && existing().owner_id == request.auth.uid;
     }
 
-    // Achievements collection (4-tier verification ladder, terminal parent lock)
+    // Achievements collection (strictly prevents teen edits to verification_level/score/title)
     match /achievements/{achId} {
       allow get: if isSignedIn() && isValidId(achId) && (existing().owner_id == request.auth.uid || existing().parent_id == request.auth.uid);
       allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
@@ -386,7 +401,8 @@ service cloud.firestore {
         && incoming().issued_at == existing().issued_at
         && (
           (
-            existing().verification_level == 'demonstrated'
+            isDemoParent()
+            && existing().verification_level == 'demonstrated'
             && incoming().verification_level == 'parent'
             && incoming().verified_at == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note', 'proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
@@ -395,24 +411,47 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified'
           )
           || (
-            incoming().verification_level == existing().verification_level
+            isDemoParent()
+            && incoming().verification_level == existing().verification_level
+            && incoming().verified_at == existing().verified_at
+            && incoming().parent_note == existing().parent_note
+            && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
+          )
+          || (
+            (!('proof_artifact_svg' in existing()) || existing().proof_artifact_svg == '')
+            && incoming().verification_level == existing().verification_level
             && incoming().verified_at == existing().verified_at
             && incoming().parent_note == existing().parent_note
             && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
           )
         );
-      allow delete: if false;
+      allow delete: if isSignedIn() && isValidId(achId) && isDemoParent() && existing().owner_id == request.auth.uid;
     }
 
-    // Safety Cases collection (Immutable audit trail)
+    // Safety Cases collection (Teens cannot edit or delete safety_cases; Admin Safety Queue updates review fields only)
     match /safety_cases/{caseId} {
       allow get: if isSignedIn() && isValidId(caseId) && existing().owner_id == request.auth.uid;
       allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(caseId)
         && isValidSafetyCase(incoming())
+        && incoming().owner_id == request.auth.uid
+        && (!('review_status' in incoming()) || incoming().review_status in ['pending', 'resolved_blocked'])
         && incoming().created_at == request.time;
-      allow update, delete: if false;
+      allow update: if isSignedIn()
+        && isValidId(caseId)
+        && isDemoAdmin()
+        && isValidSafetyCase(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().target_type == existing().target_type
+        && incoming().action_taken == existing().action_taken
+        && incoming().max_risk_score == existing().max_risk_score
+        && incoming().confidence == existing().confidence
+        && incoming().created_at == existing().created_at
+        && incoming().review_status in ['approved', 'rejected']
+        && incoming().reviewed_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['review_status', 'reviewer_note', 'reviewed_at']);
+      allow delete: if false;
     }
 
     // Discover Projects catalog (Sprint 2A Possibility Deck)
@@ -465,7 +504,7 @@ service cloud.firestore {
         && incoming().date_key == existing().date_key
         && incoming().updated_at == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['viewed_project_ids', 'updated_at']);
-      allow delete: if false;
+      allow delete: if isSignedIn() && isValidId(progressId) && isDemoParent() && existing().owner_id == request.auth.uid;
     }
 
     // Structured Reactions on Possibility Deck cards
@@ -476,7 +515,8 @@ service cloud.firestore {
         && isValidId(reactionId)
         && isValidDiscoverReaction(incoming())
         && incoming().created_at == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reactionId) && isDemoParent() && existing().owner_id == request.auth.uid;
     }
 
     // Forked Goals collection
@@ -524,6 +564,221 @@ service cloud.firestore {
         && incoming().created_at == existing().created_at
         && incoming().diff(existing()).affectedKeys().hasOnly(['connected_node_ids', 'mastery_score', 'last_verified_at', 'summary', 'embedding_vector']);
       allow delete: if isSignedIn() && isValidId(nodeId) && existing().owner_id == request.auth.uid;
+    }
+
+    // Sprint 3 Validators
+    function isValidCircle(data) {
+      return data.keys().hasAll(['circle_id', 'visibility', 'name', 'age_band', 'description', 'created_at'])
+        && data.keys().hasOnly(['circle_id', 'visibility', 'name', 'age_band', 'description', 'created_at'])
+        && isValidId(data.circle_id)
+        && data.visibility == 'private_circle'
+        && isStringBounded(data.name, 1, 100)
+        && data.age_band in ['14-15', '16-17']
+        && isStringBounded(data.description, 1, 300)
+        && data.created_at is timestamp;
+    }
+
+    function isValidCircleProject(data) {
+      return data.keys().hasAll([
+          'owner_id', 'circle_id', 'age_band', 'author_handle', 'title', 'category',
+          'caption', 'forkable_steps', 'has_verified_image', 'exif_bytes_stripped',
+          'effort_tier', 'ripple_count', 'moderation_state', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'circle_id', 'age_band', 'author_handle', 'title', 'category',
+          'caption', 'forkable_steps', 'has_verified_image', 'exif_bytes_stripped',
+          'effort_tier', 'ripple_count', 'moderation_state', 'reviewed_at', 'created_at', 'updated_at'
+        ])
+        && isValidId(data.owner_id)
+        && isValidId(data.circle_id)
+        && data.age_band in ['14-15', '16-17']
+        && isStringBounded(data.author_handle, 1, 60)
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.category, 1, 60)
+        && isStringBounded(data.caption, 1, 1200)
+        && isValidStringList(data.forkable_steps, 1, 6)
+        && data.has_verified_image is bool
+        && data.exif_bytes_stripped is number && data.exif_bytes_stripped >= 0 && data.exif_bytes_stripped <= 5000000
+        && data.effort_tier is number && data.effort_tier >= 0 && data.effort_tier <= 3
+        && data.ripple_count is number && data.ripple_count >= 0 && data.ripple_count <= 1000000
+        && data.moderation_state in ['pending', 'approved', 'held', 'rejected']
+        && (!('reviewed_at' in data) || data.reviewed_at == null || data.reviewed_at is timestamp)
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidCoopRoom(data) {
+      return data.keys().hasAll([
+          'room_id', 'circle_id', 'age_band', 'max_capacity', 'timer_end',
+          'active_participants', 'recent_pings', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'room_id', 'circle_id', 'age_band', 'max_capacity', 'timer_end',
+          'active_participants', 'recent_pings', 'updated_at'
+        ])
+        && isValidId(data.room_id)
+        && isValidId(data.circle_id)
+        && data.age_band in ['14-15', '16-17']
+        && data.max_capacity == 4
+        && data.timer_end is timestamp
+        && data.active_participants is list
+        && data.active_participants.size() <= 4
+        && (data.active_participants.size() == 0 || (
+          data.active_participants[0] is map
+          && data.active_participants[0].keys().hasAll(['uid', 'handle', 'status_tag', 'current_goal_title', 'joined_at_ms'])
+          && data.active_participants[0].keys().hasOnly(['uid', 'handle', 'status_tag', 'current_goal_title', 'joined_at_ms'])
+          && isValidId(data.active_participants[0].uid)
+          && isStringBounded(data.active_participants[0].handle, 1, 60)
+          && data.active_participants[0].status_tag in ['Deep Work', 'Revising Notes', 'Building Prototype', 'Passed Proof Check!', '5m Break']
+          && isStringBounded(data.active_participants[0].current_goal_title, 1, 100)
+          && data.active_participants[0].joined_at_ms is number
+        ))
+        && data.recent_pings is list
+        && data.recent_pings.size() <= 8
+        && (data.recent_pings.size() == 0 || (
+          data.recent_pings[0] is map
+          && data.recent_pings[0].keys().hasAll(['id', 'from_uid', 'from_handle', 'ping_type', 'created_at_ms'])
+          && data.recent_pings[0].keys().hasOnly(['id', 'from_uid', 'from_handle', 'ping_type', 'created_at_ms'])
+          && isStringBounded(data.recent_pings[0].id, 1, 64)
+          && isValidId(data.recent_pings[0].from_uid)
+          && isStringBounded(data.recent_pings[0].from_handle, 1, 60)
+          && data.recent_pings[0].ping_type in ['Keep going!', 'Nice milestone!']
+          && data.recent_pings[0].created_at_ms is number
+        ))
+        && data.updated_at is timestamp;
+    }
+
+    function isValidConsentRecord(data) {
+      return data.keys().hasAll(['parent_id', 'teen_id', 'purpose', 'policy_version', 'status', 'created_at'])
+        && data.keys().hasOnly(['parent_id', 'teen_id', 'purpose', 'policy_version', 'status', 'created_at'])
+        && isValidId(data.parent_id)
+        && isValidId(data.teen_id)
+        && data.parent_id == request.auth.uid
+        && isStringBounded(data.purpose, 1, 120)
+        && isStringBounded(data.policy_version, 1, 40)
+        && data.status in ['granted', 'withdrawn']
+        && data.created_at is timestamp;
+    }
+
+    function isValidVerifiedPassport(data) {
+      return data.keys().hasAll([
+          'cryptographic_hash', 'owner_id', 'title', 'subject', 'verification_level',
+          'quiz_score', 'recovery_used', 'proof_artifact_svg', 'issued_date', 'verified_at_date', 'created_at'
+        ])
+        && data.keys().hasOnly([
+          'cryptographic_hash', 'owner_id', 'title', 'subject', 'verification_level',
+          'quiz_score', 'recovery_used', 'proof_artifact_svg', 'issued_date', 'verified_at_date', 'created_at'
+        ])
+        && isValidSha256(data.cryptographic_hash)
+        && isValidId(data.owner_id)
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.subject, 1, 80)
+        && data.verification_level in ['demonstrated', 'parent']
+        && data.quiz_score is number && data.quiz_score >= 0 && data.quiz_score <= 100
+        && data.recovery_used is bool
+        && isStringBounded(data.proof_artifact_svg, 0, 8192)
+        && !data.proof_artifact_svg.matches('(?i).*(<script|<foreignobject|javascript:|on[a-z]+=).*')
+        && isStringBounded(data.issued_date, 10, 10)
+        && isStringBounded(data.verified_at_date, 0, 10)
+        && data.created_at is timestamp;
+    }
+
+    // Private Age-Banded Circles
+    match /circles/{circleId} {
+      allow get: if isSignedIn() && isValidId(circleId);
+      allow list: if isSignedIn() && existing().visibility == 'private_circle';
+      allow create: if isSignedIn()
+        && isValidId(circleId)
+        && circleId == incoming().circle_id
+        && isValidCircle(incoming())
+        && incoming().created_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Circle Projects (Teens CANNOT mutate moderation_state directly; only Admin Safety Queue approves/rejects)
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (existing().moderation_state == 'approved' || existing().owner_id == request.auth.uid);
+      allow list: if isSignedIn() && (existing().moderation_state == 'approved' || existing().owner_id == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(projectId)
+        && isValidCircleProject(incoming())
+        && incoming().owner_id == request.auth.uid
+        && incoming().moderation_state in ['held', 'approved']
+        && incoming().ripple_count == 0
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(projectId)
+        && isValidCircleProject(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().circle_id == existing().circle_id
+        && incoming().age_band == existing().age_band
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && (
+          (
+            existing().moderation_state == 'approved'
+            && incoming().moderation_state == existing().moderation_state
+            && incoming().ripple_count == existing().ripple_count + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ripple_count', 'updated_at'])
+          )
+          || (
+            isDemoAdmin()
+            && incoming().moderation_state in ['approved', 'rejected']
+            && incoming().reviewed_at == request.time
+            && incoming().ripple_count == existing().ripple_count
+            && incoming().diff(existing()).affectedKeys().hasOnly(['moderation_state', 'reviewed_at', 'updated_at'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().owner_id == request.auth.uid;
+    }
+
+    // Zero-DM Co-Op Focus Rooms (max 4 participants, structured status enums only)
+    match /coop_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && existing().max_capacity == 4;
+      allow create, update: if isSignedIn()
+        && isValidId(roomId)
+        && roomId == incoming().room_id
+        && isValidCoopRoom(incoming())
+        && incoming().updated_at == request.time;
+      allow delete: if false;
+    }
+
+    // Append-Only DPDP & COPPA Consents Log
+    match /consents/{consentId} {
+      allow get: if isSignedIn() && isValidId(consentId) && existing().parent_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().parent_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(consentId)
+        && isDemoParent()
+        && isValidConsentRecord(incoming())
+        && incoming().created_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Public Hash-Only Milestone Verification Lookup (zero PII, zero list enumeration)
+    match /verified_passports/{hashId} {
+      allow get: if isValidSha256(hashId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidSha256(hashId)
+        && isValidVerifiedPassport(incoming())
+        && incoming().cryptographic_hash == hashId
+        && incoming().owner_id == request.auth.uid
+        && incoming().created_at == request.time;
+      allow update: if isSignedIn()
+        && isValidSha256(hashId)
+        && isDemoParent()
+        && isValidVerifiedPassport(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().cryptographic_hash == existing().cryptographic_hash
+        && incoming().title == existing().title
+        && incoming().subject == existing().subject
+        && incoming().created_at == existing().created_at
+        && incoming().verification_level == 'parent'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'proof_artifact_svg', 'verified_at_date']);
+      allow delete: if isSignedIn() && isValidSha256(hashId) && isDemoParent() && existing().owner_id == request.auth.uid;
     }
   }
 }

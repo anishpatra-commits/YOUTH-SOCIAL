@@ -342,7 +342,6 @@ export function StudyProofStudio({
         setAchievementMinted(true);
         setInRecoveryMode(false);
 
-        // Embed mastered concepts with Gemini Embedding 2 & link in My Constellation
         const conceptInputs = assessment.concept_tags.map((tag) => {
           const matchedRes = result.question_results.find(
             (r) => r.concept_tag.toLowerCase() === tag.toLowerCase()
@@ -577,18 +576,18 @@ export function StudyProofStudio({
       {/* Studio Intro & Input Section */}
       {!assessment ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <h1 className="text-2xl font-semibold text-slate-900">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
                   Study Proof Studio
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   Upload notes, textbook photos, or a PDF to prove understanding with a grounded quiz.
                 </p>
               </div>
-              <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#0E6B76]" />
+              <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
                 <span>Minor privacy on (no raw storage)</span>
               </div>
             </div>
@@ -596,7 +595,7 @@ export function StudyProofStudio({
             <form onSubmit={handleGenerateQuiz} className="mt-6 space-y-5">
               {/* Quick sample presets */}
               <div>
-                <span className="block text-xs font-medium text-slate-500 mb-2">
+                <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Quick test samples
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -608,7 +607,7 @@ export function StudyProofStudio({
                         setSubject(preset.subject);
                         setNotesText(preset.notes);
                       }}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-3.5 py-1.5 rounded-full glass-subcard hover:bg-white dark:hover:bg-white/[0.1] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {preset.label}
                     </button>
@@ -618,7 +617,7 @@ export function StudyProofStudio({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="subject" className="block text-sm font-medium text-slate-800 mb-1.5">
+                  <label htmlFor="subject" className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                     Subject
                   </label>
                   <input
@@ -629,30 +628,30 @@ export function StudyProofStudio({
                     placeholder="e.g. Biology, Algebra, World History"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                    className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="difficulty" className="block text-sm font-medium text-slate-800 mb-1.5">
+                  <label htmlFor="difficulty" className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                     Challenge level
                   </label>
                   <select
                     id="difficulty"
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as DifficultyTier)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                    className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm dark:bg-slate-900/90"
                   >
-                    <option value="beginner">Beginner (Core concepts)</option>
-                    <option value="intermediate">Intermediate (Standard)</option>
-                    <option value="advanced">Advanced (Deep application)</option>
-                    <option value="exam_prep">Exam Prep (Strict check)</option>
+                    <option value="beginner" className="bg-white dark:bg-slate-900">Beginner (Core concepts)</option>
+                    <option value="intermediate" className="bg-white dark:bg-slate-900">Intermediate (Standard)</option>
+                    <option value="advanced" className="bg-white dark:bg-slate-900">Advanced (Deep application)</option>
+                    <option value="exam_prep" className="bg-white dark:bg-slate-900">Exam Prep (Strict check)</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label htmlFor="study-notes" className="block text-sm font-medium text-slate-800 mb-1.5">
+                <label htmlFor="study-notes" className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                   Paste study notes
                 </label>
                 <textarea
@@ -662,22 +661,22 @@ export function StudyProofStudio({
                   placeholder="Paste your summary, formulas, or reading notes here..."
                   value={notesText}
                   onChange={(e) => setNotesText(e.target.value)}
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                  className="w-full px-3.5 py-3 rounded-xl glass-input text-sm leading-relaxed"
                 />
               </div>
 
               {/* Photo / PDF Upload */}
               <div>
-                <span className="block text-sm font-medium text-slate-800 mb-1.5">
+                <span className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                   Or attach a study photo / PDF
                 </span>
                 {!uploadedFile ? (
-                  <label className="flex flex-col items-center justify-center px-6 py-6 border border-dashed border-slate-300 rounded-xl bg-slate-50/70 hover:bg-slate-50 transition-colors cursor-pointer">
-                    <Upload className="w-5 h-5 text-slate-500 mb-2" />
-                    <span className="text-sm font-medium text-slate-700">
+                  <label className="flex flex-col items-center justify-center px-6 py-6 border border-dashed border-slate-300 dark:border-white/20 rounded-2xl glass-subcard hover:border-sky-500/50 transition-colors cursor-pointer">
+                    <Upload className="w-5 h-5 text-slate-500 dark:text-sky-400 mb-2" />
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                       Choose JPG, PNG, WebP photo or PDF
                     </span>
-                    <span className="text-xs text-slate-500 mt-1">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       GPS and EXIF metadata are stripped automatically in your browser
                     </span>
                     <input
@@ -688,18 +687,18 @@ export function StudyProofStudio({
                     />
                   </label>
                 ) : (
-                  <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                  <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl glass-subcard">
                     <div className="flex items-center gap-3 min-w-0">
                       {uploadedFile.mimeType === 'application/pdf' ? (
-                        <FileText className="w-5 h-5 text-[#0E6B76] shrink-0" />
+                        <FileText className="w-5 h-5 text-[#0E6B76] dark:text-sky-400 shrink-0" />
                       ) : (
-                        <ImageIcon className="w-5 h-5 text-[#0E6B76] shrink-0" />
+                        <ImageIcon className="w-5 h-5 text-[#0E6B76] dark:text-sky-400 shrink-0" />
                       )}
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900 truncate">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                           {uploadedFile.fileName}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {uploadedFile.exifStripped
                             ? 'EXIF & GPS metadata stripped'
                             : 'PDF ready for grounded check'}
@@ -710,20 +709,20 @@ export function StudyProofStudio({
                       type="button"
                       onClick={() => setUploadedFile(null)}
                       aria-label="Remove file"
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer"
+                      className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 )}
                 {uploadError && (
-                  <p className="mt-2 text-xs text-rose-700 font-medium">{uploadError}</p>
+                  <p className="mt-2 text-xs text-rose-600 dark:text-rose-400 font-medium">{uploadError}</p>
                 )}
               </div>
 
               {generateError && (
-                <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-sm text-rose-900 flex items-start gap-3">
-                  <ShieldAlert className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl border border-rose-300/70 dark:border-rose-500/35 bg-rose-500/10 text-sm text-rose-900 dark:text-rose-200 flex items-start gap-3">
+                  <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{generateError}</span>
                 </div>
               )}
@@ -732,7 +731,7 @@ export function StudyProofStudio({
                 <button
                   type="submit"
                   disabled={generating || startingOral}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3 glass-pill-primary text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {generating ? (
                     <>
@@ -751,16 +750,16 @@ export function StudyProofStudio({
                   type="button"
                   disabled={generating || startingOral}
                   onClick={() => void handleStartOralFromInput()}
-                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-3 glass-pill-secondary text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {startingOral ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+                      <Loader2 className="w-4 h-4 animate-spin text-sky-500 dark:text-sky-400" />
                       <span>Preparing 90s Defense...</span>
                     </>
                   ) : (
                     <>
-                      <Mic className="w-4 h-4 text-sky-400" />
+                      <Mic className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
                       <span>Defend It (90s Voice)</span>
                     </>
                   )}
@@ -770,40 +769,40 @@ export function StudyProofStudio({
           </div>
 
           {/* Calm Right Column: How Verification Works */}
-          <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <aside className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 How Study Proof works
               </h2>
-              <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 Progress is earned through demonstrated comprehension, never screen time or popularity.
               </p>
             </div>
 
-            <ol className="space-y-4 border-t border-slate-100 pt-5">
+            <ol className="space-y-4 border-t border-slate-200/70 dark:border-white/10 pt-5">
               <li className="flex items-start gap-3">
-                <span className="font-mono text-xs font-medium text-[#0E6B76] pt-0.5 tabular-nums">01</span>
+                <span className="font-mono text-xs font-semibold text-[#0E6B76] dark:text-sky-400 pt-0.5 tabular-nums">01</span>
                 <div>
-                  <p className="text-sm font-medium text-slate-900">Grounded strictly in your notes</p>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Grounded strictly in your notes</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                     Questions are created directly from your notes, photo, or PDF with zero retention on AI servers.
                   </p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <span className="font-mono text-xs font-medium text-emerald-700 pt-0.5 tabular-nums">02</span>
+                <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 pt-0.5 tabular-nums">02</span>
                 <div>
-                  <p className="text-sm font-medium text-slate-900">Needs one more pass recovery</p>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Needs one more pass recovery</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                     Missed concepts never show failure scores — they open a calm targeted mini-quiz to lock it in.
                   </p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <span className="font-mono text-xs font-medium text-amber-700 pt-0.5 tabular-nums">03</span>
+                <span className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 pt-0.5 tabular-nums">03</span>
                 <div>
-                  <p className="text-sm font-medium text-slate-900">Demonstrated to Parent-Verified</p>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Demonstrated to Parent-Verified</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                     Passing mints a Demonstrated badge that appears in the Parent Inbox for 1-click approval.
                   </p>
                 </div>
@@ -814,17 +813,17 @@ export function StudyProofStudio({
       ) : (
         /* Active Quiz / Recovery / Safe Reflection Stage */
         <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-slate-100">
+          <div className="glass-panel rounded-3xl p-6 sm:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-medium text-[#0E6B76]">{assessment.subject}</span>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="font-semibold text-[#0E6B76] dark:text-sky-400">{assessment.subject}</span>
                   <span aria-hidden="true">·</span>
                   <span className="capitalize">{assessment.difficulty.replace('_', ' ')}</span>
                   <span aria-hidden="true">·</span>
                   <span>{assessment.concept_tags.join(' · ')}</span>
                 </div>
-                <h2 className="mt-1.5 text-2xl font-semibold text-slate-900">
+                <h2 className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">
                   {assessment.curriculum_topic}
                 </h2>
               </div>
@@ -832,15 +831,15 @@ export function StudyProofStudio({
                 <button
                   type="button"
                   onClick={handleStartOralFromAssessment}
-                  className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 glass-pill-primary text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Mic className="w-3.5 h-3.5 text-sky-400" />
+                  <Mic className="w-3.5 h-3.5" />
                   <span>Defend It (90s Voice)</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 glass-pill-secondary text-xs cursor-pointer whitespace-nowrap"
                 >
                   New Study Material
                 </button>
@@ -849,33 +848,36 @@ export function StudyProofStudio({
 
             {/* Banner when demonstrated */}
             {achievementMinted && gradeResult?.mastery_state === 'demonstrated' && (
-              <div className="mt-6 p-5 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="mt-6 p-5 rounded-2xl bg-sky-500/12 border border-sky-500/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   {quizBadgeSvg ? (
-                    <ProofCrestSvg
-                      svgMarkup={quizBadgeSvg}
-                      title={assessment.curriculum_topic}
-                      className="w-14 h-14 rounded-xl border border-teal-200 bg-[#0F172A] shrink-0 overflow-hidden"
-                    />
+                    <div className="shimmer-crest-frame shrink-0">
+                      <ProofCrestSvg
+                        svgMarkup={quizBadgeSvg}
+                        title={assessment.curriculum_topic}
+                        className="w-14 h-14 rounded-[14px] bg-[#070C1A] shrink-0 overflow-hidden"
+                      />
+                    </div>
                   ) : (
-                    <Award className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
+                    <Award className="w-6 h-6 text-[#0E6B76] dark:text-sky-400 shrink-0 mt-0.5" />
                   )}
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Demonstrated Badge Earned · Score {gradeResult.score}%
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      Demonstrated Badge Earned · Score{' '}
+                      <span className="font-mono tabular-nums">{gradeResult.score}%</span>
                     </p>
-                    <p className="text-xs text-slate-600 mt-0.5">
+                    <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5">
                       {recoveryUsed
                         ? 'Completed after a recovery pass! Switch to Parent View above to verify this milestone in 1 click.'
                         : 'Passed on the first pass! Switch to Parent View above to verify this milestone in 1 click.'}
                     </p>
                     {constellationStatus && (
-                      <p className="text-xs font-medium text-[#0E6B76] mt-1">
+                      <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-300 mt-1">
                         {constellationStatus}
                       </p>
                     )}
                     {quizBadgeNotice && (
-                      <p className="text-xs text-amber-800 mt-1">
+                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
                         {quizBadgeNotice}
                       </p>
                     )}
@@ -886,39 +888,39 @@ export function StudyProofStudio({
                     <button
                       type="button"
                       onClick={onOpenConstellation}
-                      className="px-3.5 py-2 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      className="px-4 py-2 glass-pill-primary text-xs cursor-pointer whitespace-nowrap"
                     >
                       Open My Constellation
                     </button>
                   )}
-                  <span className="font-mono text-xs text-teal-800 shrink-0">
+                  <span className="font-mono text-xs text-[#0E6B76] dark:text-sky-300 shrink-0">
                     Hash {gradeResult.cryptographic_hash?.slice(0, 10)}
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Banner when Needs One More Pass */}
+            {/* Calm Emerald / Sage Frosted Glass Banner when Needs One More Pass */}
             {inRecoveryMode && gradeResult?.mastery_state === 'needs_recovery' && (
-              <div className="mt-6 p-5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+              <div className="mt-6 p-5 rounded-2xl bg-emerald-500/12 border border-emerald-500/35 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(16,185,129,0.28)] space-y-3">
                 <div className="flex items-start gap-3">
-                  <RefreshCw className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                  <RefreshCw className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
                       {gradeResult.missed_tags.length} concept
                       {gradeResult.missed_tags.length === 1 ? '' : 's'} need one more pass
                     </p>
-                    <p className="text-xs text-slate-700 mt-0.5">
+                    <p className="text-xs text-slate-700 dark:text-emerald-100/90 mt-0.5">
                       Focus areas: {gradeResult.missed_tags.join(' · ')}. Review the feedback below and complete this quick recovery check to earn your Demonstrated badge.
                     </p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-2 pt-2 border-t border-emerald-200/70">
+                <div className="grid grid-cols-1 gap-2 pt-2.5 border-t border-emerald-500/25">
                   {gradeResult.question_results
                     .filter((r) => !r.is_correct)
                     .map((r) => (
-                      <p key={r.id} className="text-xs text-slate-700 leading-relaxed">
-                        <span className="font-semibold">{r.concept_tag}:</span> {r.feedback}
+                      <p key={r.id} className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                        <span className="font-semibold text-emerald-800 dark:text-emerald-300">{r.concept_tag}:</span> {r.feedback}
                       </p>
                     ))}
                 </div>
@@ -927,7 +929,7 @@ export function StudyProofStudio({
 
             {/* Active Questions List */}
             {!achievementMinted && (
-              <div className="mt-6 space-y-6">
+              <div className="mt-6 space-y-5">
                 {(inRecoveryMode
                   ? gradeResult?.recovery_questions ?? []
                   : assessment.questions
@@ -938,11 +940,11 @@ export function StudyProofStudio({
                   return (
                     <div
                       key={q.id}
-                      className="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3"
+                      className="p-5 rounded-2xl glass-subcard space-y-3"
                     >
                       <div className="flex items-center justify-between gap-4">
-                        <div className="text-xs text-slate-500">
-                          <span className="font-mono font-medium text-slate-700 tabular-nums">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                             Question {index + 1}
                           </span>
                           <span aria-hidden="true"> · </span>
@@ -953,19 +955,19 @@ export function StudyProofStudio({
                           onClick={() =>
                             setOpenHints((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                           }
-                          className="text-xs font-medium text-[#0E6B76] hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <HelpCircle className="w-3.5 h-3.5" />
                           <span>{openHints[q.id] ? 'Hide hint' : 'Hint'}</span>
                         </button>
                       </div>
 
-                      <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                      <p className="text-sm font-medium text-slate-900 dark:text-white leading-relaxed">
                         {q.prompt}
                       </p>
 
                       {openHints[q.id] && (
-                        <p className="text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                        <p className="text-xs text-slate-700 dark:text-sky-100 bg-sky-500/10 border border-sky-500/25 rounded-xl px-3.5 py-2.5">
                           Hint: {q.hint}
                         </p>
                       )}
@@ -981,10 +983,10 @@ export function StudyProofStudio({
                                 onClick={() =>
                                   setMap((prev) => ({ ...prev, [q.id]: opt }))
                                 }
-                                className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors cursor-pointer ${
+                                className={`text-left px-4 py-3 rounded-xl border text-sm transition-all cursor-pointer ${
                                   selected
-                                    ? 'border-[#0E6B76] bg-teal-50/70 text-slate-900 font-medium'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                    ? 'border-[#0EA5E9] bg-sky-500/15 text-slate-900 dark:text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
+                                    : 'border-slate-200/80 dark:border-white/12 bg-white/75 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.09]'
                                 }`}
                               >
                                 {opt}
@@ -1000,7 +1002,7 @@ export function StudyProofStudio({
                           onChange={(e) =>
                             setMap((prev) => ({ ...prev, [q.id]: e.target.value }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                          className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm"
                         />
                       )}
                     </div>
@@ -1008,7 +1010,7 @@ export function StudyProofStudio({
                 })}
 
                 {gradeError && (
-                  <p className="text-sm text-rose-700 font-medium">{gradeError}</p>
+                  <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{gradeError}</p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
@@ -1016,16 +1018,16 @@ export function StudyProofStudio({
                     type="button"
                     disabled={grading}
                     onClick={handleStartOralFromAssessment}
-                    className="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-4 py-2.5 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Mic className="w-3.5 h-3.5 text-[#0E6B76]" />
+                    <Mic className="w-3.5 h-3.5 text-[#0E6B76] dark:text-sky-400" />
                     <span>Defend It (90s Voice)</span>
                   </button>
                   <button
                     type="button"
                     disabled={grading}
                     onClick={() => handleGradeQuiz(inRecoveryMode)}
-                    className="px-6 py-3 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                    className="px-6 py-2.5 glass-pill-primary text-sm flex items-center gap-2 cursor-pointer"
                   >
                     {grading ? (
                       <>
@@ -1050,18 +1052,18 @@ export function StudyProofStudio({
             {/* Question breakdown after demonstrated */}
             {achievementMinted && gradeResult && (
               <div className="mt-6 space-y-3">
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Verified Concept Breakdown
                 </h3>
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+                <div className="divide-y divide-slate-200/70 dark:divide-white/10 rounded-2xl glass-subcard overflow-hidden">
                   {gradeResult.question_results.map((r) => (
                     <div key={r.id} className="p-4 flex items-start gap-3">
-                      <CheckCircle2 className="w-4 h-4 text-[#0E6B76] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#0E6B76] dark:text-sky-400 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-xs font-semibold text-slate-900">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-white">
                           {r.concept_tag}
                         </p>
-                        <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                           {r.feedback}
                         </p>
                       </div>
@@ -1073,25 +1075,25 @@ export function StudyProofStudio({
           </div>
 
           {/* Safe Study Reflection Post (Safety Shield Demo) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="glass-panel rounded-3xl p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-[#0E6B76]" />
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-[#0E6B76] dark:text-sky-400" />
                   <span>Save a Study Reflection Post</span>
                 </h3>
-                <p className="text-xs text-slate-600 mt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                   Every post passes the Safety Shield before saving — phone numbers, addresses, school names, and bullying are automatically blocked.
                 </p>
               </div>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 Safety Shield Active
               </span>
             </div>
 
             <form onSubmit={handleSaveStudyPost} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="post-title" className="block text-sm font-medium text-slate-800 mb-1.5">
+                <label htmlFor="post-title" className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                   Reflection headline
                 </label>
                 <input
@@ -1101,12 +1103,12 @@ export function StudyProofStudio({
                   maxLength={140}
                   value={postTitle}
                   onChange={(e) => setPostTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                  className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm"
                 />
               </div>
 
               <div>
-                <label htmlFor="post-reflection" className="block text-sm font-medium text-slate-800 mb-1.5">
+                <label htmlFor="post-reflection" className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                   What clicked for you?
                 </label>
                 <textarea
@@ -1117,27 +1119,27 @@ export function StudyProofStudio({
                   placeholder="Share a key takeaway (avoid personal phone numbers, home addresses, school names, or unkind comments)..."
                   value={postReflection}
                   onChange={(e) => setPostReflection(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                  className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm"
                 />
               </div>
 
               {safetyFeedback && !safetyFeedback.approved && (
-                <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 space-y-1.5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-rose-900">
-                    <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                <div className="p-4 rounded-2xl border border-rose-400/35 bg-rose-500/12 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
+                    <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>
                       Blocked by Safety Shield · {safetyFeedback.flagged_reasons.join(' · ')}
                     </span>
                   </div>
-                  <p className="text-xs text-rose-800 leading-relaxed">
+                  <p className="text-xs text-rose-800 dark:text-rose-200/90 leading-relaxed">
                     {safetyFeedback.user_guidance}
                   </p>
                 </div>
               )}
 
               {postSaved && (
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 flex items-center gap-2.5 text-sm text-emerald-900">
-                  <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0" />
+                <div className="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 flex items-center gap-2.5 text-sm text-emerald-900 dark:text-emerald-200">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>
                     Safety Shield cleared (Effort Tier {safetyFeedback?.learning_effort_tier ?? 2}/3) and saved to your Study Log.
                   </span>
@@ -1145,13 +1147,13 @@ export function StudyProofStudio({
               )}
 
               {postError && (
-                <p className="text-sm text-rose-700 font-medium">{postError}</p>
+                <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{postError}</p>
               )}
 
               <button
                 type="submit"
                 disabled={checkingSafety}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-5 py-2.5 glass-pill-primary text-sm flex items-center gap-2 cursor-pointer"
               >
                 {checkingSafety ? (
                   <>
@@ -1161,7 +1163,7 @@ export function StudyProofStudio({
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Check Safety & Save Post</span>
+                    <span>Check Safety &amp; Save Post</span>
                   </>
                 )}
               </button>
@@ -1170,46 +1172,48 @@ export function StudyProofStudio({
         </div>
       )}
 
-      {/* Oral Defense Outcome Card (when completed from input screen or quiz) */}
+      {/* Oral Defense Outcome Card */}
       {oralResult && (
         <div
-          className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          className={`p-5 rounded-3xl border backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
             oralResult.mastery_state === 'demonstrated'
-              ? 'bg-teal-50/80 border-teal-200'
-              : 'bg-emerald-50/80 border-emerald-200'
+              ? 'bg-sky-500/12 border-sky-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+              : 'bg-emerald-500/12 border-emerald-500/35 shadow-[inset_0_1px_0_rgba(16,185,129,0.25)]'
           }`}
         >
           <div className="flex items-start gap-3.5">
             {oralResult.proof_artifact_svg ? (
-              <ProofCrestSvg
-                svgMarkup={oralResult.proof_artifact_svg}
-                title="Oral defense crest"
-                className="w-14 h-14 rounded-xl border border-teal-200 bg-[#0F172A] shrink-0 overflow-hidden"
-              />
+              <div className="shimmer-crest-frame shrink-0">
+                <ProofCrestSvg
+                  svgMarkup={oralResult.proof_artifact_svg}
+                  title="Oral defense crest"
+                  className="w-14 h-14 rounded-[14px] bg-[#070C1A] shrink-0 overflow-hidden"
+                />
+              </div>
             ) : (
-              <Sparkles className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
+              <Sparkles className="w-6 h-6 text-[#0E6B76] dark:text-sky-400 shrink-0 mt-0.5" />
             )}
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
                 {oralResult.mastery_state === 'demonstrated'
                   ? `90s Oral Defense Demonstrated · Score ${oralResult.score}%`
                   : `Oral Defense Needs One More Pass · Score ${oralResult.score}%`}
               </p>
-              <p className="text-xs text-slate-700 leading-relaxed">
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                 {oralResult.feedback}
               </p>
               {oralResult.missed_tags.length > 0 && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Revisit: {oralResult.missed_tags.join(' · ')}
                 </p>
               )}
               {oralResult.constellationMessage && (
-                <p className="text-xs font-medium text-[#0E6B76]">
+                <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-300">
                   {oralResult.constellationMessage}
                 </p>
               )}
               {oralResult.badgeNotice && (
-                <p className="text-xs text-amber-800">{oralResult.badgeNotice}</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">{oralResult.badgeNotice}</p>
               )}
             </div>
           </div>
@@ -1219,13 +1223,13 @@ export function StudyProofStudio({
               <button
                 type="button"
                 onClick={onOpenConstellation}
-                className="px-3.5 py-2 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="px-4 py-2 glass-pill-primary text-xs cursor-pointer whitespace-nowrap"
               >
                 Open My Constellation
               </button>
             )}
             {oralResult.cryptographic_hash && (
-              <span className="font-mono text-xs text-teal-800">
+              <span className="font-mono text-xs text-[#0E6B76] dark:text-sky-300">
                 Hash {oralResult.cryptographic_hash.slice(0, 10)}
               </span>
             )}

@@ -8,7 +8,7 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "display_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
         "age_band": { "type": "string", "enum": ["14-15", "16-17", "parent_guardian"] },
-        "active_demo_role": { "type": "string", "enum": ["teen", "parent"] },
+        "active_demo_role": { "type": "string", "enum": ["teen", "parent", "admin"] },
         "consent_state": { "type": "string", "enum": ["demo_verified", "pending", "verified"] },
         "created_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time" }
@@ -96,15 +96,20 @@
     },
     "SafetyCase": {
       "title": "SafetyCase",
-      "description": "Immutable safety audit record created when a post or upload triggers the Decisions API Safety Shield.",
+      "description": "Safety audit record created when content triggers Decisions API Safety Shield or is held for Admin Safety review.",
       "type": "object",
       "properties": {
         "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "target_type": { "type": "string", "enum": ["study_post", "study_material"] },
+        "target_type": { "type": "string", "enum": ["study_post", "study_material", "circle_project"] },
+        "project_id": { "type": "string", "maxLength": 128 },
+        "excerpt": { "type": "string", "maxLength": 300 },
         "action_taken": { "type": "string", "enum": ["blocked_pii", "held_bullying", "held_safety", "crisis_escalation"] },
         "flagged_reasons": { "type": "array" },
         "max_risk_score": { "type": "number" },
         "confidence": { "type": "number" },
+        "review_status": { "type": "string", "enum": ["pending", "approved", "rejected", "resolved_blocked"] },
+        "reviewer_note": { "type": "string", "maxLength": 280 },
+        "reviewed_at": { "type": "string", "format": "date-time" },
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["owner_id", "target_type", "action_taken", "flagged_reasons", "max_risk_score", "confidence", "created_at"]
@@ -190,6 +195,93 @@
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["owner_id", "concept_label", "domain", "summary", "embedding_vector", "mastery_score", "connected_node_ids", "last_verified_at", "created_at"]
+    },
+    "Circle": {
+      "title": "Circle",
+      "description": "Private age-banded school or club learning circle (zero open DMs).",
+      "type": "object",
+      "properties": {
+        "circle_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["private_circle"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circle_id", "visibility", "name", "age_band", "description", "created_at"]
+    },
+    "CircleProject": {
+      "title": "CircleProject",
+      "description": "Age-banded circle project update gated by Decisions API moderation_state.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "circle_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "author_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "forkable_steps": { "type": "array" },
+        "has_verified_image": { "type": "boolean" },
+        "exif_bytes_stripped": { "type": "number" },
+        "effort_tier": { "type": "number" },
+        "ripple_count": { "type": "number" },
+        "moderation_state": { "type": "string", "enum": ["pending", "approved", "held", "rejected"] },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "circle_id", "age_band", "author_handle", "title", "category", "caption", "forkable_steps", "has_verified_image", "exif_bytes_stripped", "effort_tier", "ripple_count", "moderation_state", "created_at", "updated_at"]
+    },
+    "CoopRoom": {
+      "title": "CoopRoom",
+      "description": "Zero-DM 25-minute live Co-Op Focus Room (max 4 participants, structured status pills & 1-tap pings only).",
+      "type": "object",
+      "properties": {
+        "room_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "circle_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "max_capacity": { "type": "number" },
+        "timer_end": { "type": "string", "format": "date-time" },
+        "active_participants": { "type": "array" },
+        "recent_pings": { "type": "array" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["room_id", "circle_id", "age_band", "max_capacity", "timer_end", "active_participants", "recent_pings", "updated_at"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Append-only DPDP 2025 & COPPA 2025 parental consent audit entry.",
+      "type": "object",
+      "properties": {
+        "parent_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teen_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "policy_version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["granted", "withdrawn"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parent_id", "teen_id", "purpose", "policy_version", "status", "created_at"]
+    },
+    "VerifiedPassport": {
+      "title": "VerifiedPassport",
+      "description": "Publicly verifiable non-PII milestone summary keyed by SHA-256 hash for /verify/:hash.",
+      "type": "object",
+      "properties": {
+        "cryptographic_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "verification_level": { "type": "string", "enum": ["demonstrated", "parent"] },
+        "quiz_score": { "type": "number" },
+        "recovery_used": { "type": "boolean" },
+        "proof_artifact_svg": { "type": "string", "maxLength": 8192 },
+        "issued_date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "verified_at_date": { "type": "string", "maxLength": 10 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cryptographic_hash", "owner_id", "title", "subject", "verification_level", "quiz_score", "recovery_used", "proof_artifact_svg", "issued_date", "verified_at_date", "created_at"]
     }
   },
   "firestore": {
@@ -198,11 +290,16 @@
     "/study_sessions/{sessionId}": { "schema": { "$ref": "#/entities/StudySession" }, "description": "Study Proof quiz attempts and recovery pass states." },
     "/study_posts/{postId}": { "schema": { "$ref": "#/entities/StudyPost" }, "description": "Saved/shared study proof posts cleared by Safety Shield." },
     "/achievements/{achId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Demonstrated badges and 1-click Parent-Verified milestones." },
-    "/safety_cases/{caseId}": { "schema": { "$ref": "#/entities/SafetyCase" }, "description": "Immutable safety shield log entries." },
+    "/safety_cases/{caseId}": { "schema": { "$ref": "#/entities/SafetyCase" }, "description": "Safety shield log entries and Admin Safety Queue moderation records." },
     "/discover_projects/{projectId}": { "schema": { "$ref": "#/entities/DiscoverProject" }, "description": "Bounded Possibility Deck catalog cards with ripple counts." },
     "/discover_progress/{progressId}": { "schema": { "$ref": "#/entities/DiscoverProgress" }, "description": "Daily viewed discovery tracker capped at 12 per day." },
     "/discover_reactions/{reactionId}": { "schema": { "$ref": "#/entities/DiscoverReaction" }, "description": "Structured peer reactions on Possibility Deck projects." },
     "/goals/{goalId}": { "schema": { "$ref": "#/entities/Goal" }, "description": "Teen forked project roadmaps tailored by Gemini 4 Hydrogen." },
-    "/knowledge_nodes/{nodeId}": { "schema": { "$ref": "#/entities/KnowledgeNode" }, "description": "Personal Knowledge Constellation nodes with Gemini Embedding 2 vectors." }
+    "/knowledge_nodes/{nodeId}": { "schema": { "$ref": "#/entities/KnowledgeNode" }, "description": "Personal Knowledge Constellation nodes with Gemini Embedding 2 vectors." },
+    "/circles/{circleId}": { "schema": { "$ref": "#/entities/Circle" }, "description": "Private age-banded learning circles." },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/CircleProject" }, "description": "Circle project updates gated by Decisions API moderation_state." },
+    "/coop_rooms/{roomId}": { "schema": { "$ref": "#/entities/CoopRoom" }, "description": "Zero-DM 25-minute Co-Op Focus Rooms." },
+    "/consents/{consentId}": { "schema": { "$ref": "#/entities/ConsentRecord" }, "description": "Append-only DPDP & COPPA consent audit log." },
+    "/verified_passports/{hashId}": { "schema": { "$ref": "#/entities/VerifiedPassport" }, "description": "Public hash-only milestone verification lookup with zero PII." }
   }
 }

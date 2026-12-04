@@ -64,64 +64,64 @@ export function TeenAchievementsPanel() {
     <div className="space-y-8">
       {/* Compact Verification Ladder Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs text-slate-500">AI-Demonstrated Badges</p>
-          <p className="mt-1.5 text-2xl font-semibold text-[#0E6B76] tabular-nums">
+        <div className="glass-panel rounded-3xl p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">AI-Demonstrated Badges</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0E6B76] dark:text-sky-400 tabular-nums">
             {demonstratedCount}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Awaiting 1-click parent verification
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs text-slate-500">Parent-Verified Milestones</p>
-          <p className="mt-1.5 text-2xl font-semibold text-amber-700 tabular-nums">
+        <div className="glass-panel rounded-3xl p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Parent-Verified Milestones</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
             {parentVerifiedCount}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Confirmed by your linked parent
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs text-slate-500">Safe Study Reflections</p>
-          <p className="mt-1.5 text-2xl font-semibold text-emerald-700 tabular-nums">
+        <div className="glass-panel rounded-3xl p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Safe Study Reflections</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
             {posts.length}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Cleared by Decisions API Safety Shield
           </p>
         </div>
       </div>
 
       {/* Achievements List */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <section className="glass-panel rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
           <div>
-            <h2 className="text-xl font-semibold text-slate-900">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               Earned Badges &amp; Milestones
             </h2>
-            <p className="text-xs text-slate-600 mt-1">
-              Demonstrated badges (teal) upgrade to Parent-Verified (amber) when approved in Parent View.
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+              Demonstrated badges (cyan) upgrade to Parent-Verified (amber) when approved in Parent View.
             </p>
           </div>
         </div>
 
         {loading ? (
-          <p className="py-8 text-sm text-slate-500">Loading your milestones...</p>
+          <p className="py-8 text-sm text-slate-500 dark:text-slate-400">Loading your milestones...</p>
         ) : achievements.length === 0 ? (
           <div className="py-10 text-center space-y-2">
-            <Award className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-sm font-medium text-slate-700">
+            <Award className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
+            <p className="text-sm font-semibold text-slate-800 dark:text-white">
               No Study Proof badges yet
             </p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               Head to Study Proof Studio, paste your notes or upload a page, and pass the grounded quiz to earn your first Demonstrated badge.
             </p>
           </div>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="mt-4 divide-y divide-slate-200/70 dark:divide-white/10">
             {achievements.map((ach) => {
               const isParentVerified = ach.verification_level === 'parent';
               return (
@@ -130,16 +130,18 @@ export function TeenAchievementsPanel() {
                   className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-4">
-                    <ProofCrestSvg
-                      svgMarkup={ach.proof_artifact_svg}
-                      title={ach.title}
-                      isParentVerified={isParentVerified}
-                      className="w-14 h-14 rounded-xl border border-slate-200 bg-[#0F172A] shrink-0 overflow-hidden"
-                    />
+                    <div className="shimmer-crest-frame shrink-0">
+                      <ProofCrestSvg
+                        svgMarkup={ach.proof_artifact_svg}
+                        title={ach.title}
+                        isParentVerified={isParentVerified}
+                        className="w-16 h-16 rounded-[14px] bg-[#070C1A] shrink-0 overflow-hidden"
+                      />
+                    </div>
 
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="font-medium text-slate-800">{ach.subject}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{ach.subject}</span>
                         <span aria-hidden="true">·</span>
                         <span>{ach.category}</span>
                         <span aria-hidden="true">·</span>
@@ -147,21 +149,21 @@ export function TeenAchievementsPanel() {
                         {ach.recovery_used && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>Completed recovery pass</span>
+                            <span className="text-emerald-700 dark:text-emerald-300">Completed recovery pass</span>
                           </>
                         )}
                       </div>
-                      <h3 className="text-base font-semibold text-slate-900">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
                         {ach.title}
                       </h3>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
                         Concepts: {ach.concept_tags.join(' · ')}
                       </p>
-                      <p className="font-mono text-[10px] text-slate-400">
+                      <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                         Hash {ach.cryptographic_hash.slice(0, 16)}
                       </p>
                       {ach.parent_note && (
-                        <p className="text-xs text-amber-800 pt-1">
+                        <p className="text-xs text-amber-700 dark:text-amber-300 pt-1">
                           Parent note: “{ach.parent_note}”
                         </p>
                       )}
@@ -170,13 +172,13 @@ export function TeenAchievementsPanel() {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {isParentVerified ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
-                        <CheckCircle2 className="w-4 h-4 text-amber-600" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/35 px-3.5 py-1.5 rounded-full">
+                        <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         <span>Parent-Verified</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E6B76] bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-lg">
-                        <Award className="w-4 h-4 text-[#0E6B76]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E6B76] dark:text-sky-300 bg-sky-500/15 border border-sky-500/35 px-3.5 py-1.5 rounded-full">
+                        <Award className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
                         <span>Demonstrated</span>
                       </span>
                     )}
@@ -189,40 +191,40 @@ export function TeenAchievementsPanel() {
       </section>
 
       {/* Saved Study Reflection Posts */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-        <div className="pb-4 border-b border-slate-100">
-          <h2 className="text-xl font-semibold text-slate-900 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-[#0E6B76]" />
+      <section className="glass-panel rounded-3xl p-6 sm:p-8">
+        <div className="pb-4 border-b border-slate-200/70 dark:border-white/10">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-[#0E6B76] dark:text-sky-400" />
             <span>Saved Study Reflections</span>
           </h2>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
             Private, safety-verified notes from your Study Proof sessions.
           </p>
         </div>
 
         {posts.length === 0 ? (
-          <p className="py-8 text-sm text-slate-500">
+          <p className="py-8 text-sm text-slate-500 dark:text-slate-400">
             No saved reflections yet. Save a reflection after completing a Study Proof quiz.
           </p>
         ) : (
-          <div className="mt-4 divide-y divide-slate-100">
+          <div className="mt-4 divide-y divide-slate-200/70 dark:divide-white/10">
             {posts.map((post) => (
               <article key={post.id} className="py-5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-800">{post.subject}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{post.subject}</span>
                     <span aria-hidden="true">·</span>
-                    <span>Effort Tier {post.learning_effort_tier}/3</span>
+                    <span className="font-mono">Effort Tier {post.learning_effort_tier}/3</span>
                     <span aria-hidden="true">·</span>
                     <span>{post.concept_tags.join(' · ')}</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Safety Shield Approved</span>
                   </span>
                 </div>
-                <h3 className="text-base font-semibold text-slate-900">{post.title}</h3>
-                <p className="text-sm text-slate-700 leading-relaxed">{post.reflection_text}</p>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">{post.title}</h3>
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{post.reflection_text}</p>
               </article>
             ))}
           </div>

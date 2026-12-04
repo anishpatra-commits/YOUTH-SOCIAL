@@ -1479,3 +1479,390 @@ export async function mintProofArtifactBadge(params: {
   }
 }
 
+export interface StrippedImageResult {
+  cleanBase64: string;
+  bytesRemoved: number;
+}
+
+function stripJpegMetadata(buf: Buffer): Buffer {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) {
+    return buf;
+  }
+  const chunks: Buffer[] = [buf.subarray(0, 2)];
+  let pos = 2;
+
+  while (pos + 1 < buf.length) {
+    if (buf[pos] !== 0xff) {
+      chunks.push(buf.subarray(pos));
+      break;
+    }
+    const marker = buf[pos + 1];
+    // Standalone markers (TEM, RST0-RST7)
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      chunks.push(buf.subarray(pos, pos + 2));
+      pos += 2;
+      continue;
+    }
+    // End of Image
+    if (marker === 0xd9) {
+      chunks.push(buf.subarray(pos, pos + 2));
+      break;
+    }
+    // Start of Scan: copy remaining entropy-coded image stream
+    if (marker === 0xda) {
+      chunks.push(buf.subarray(pos));
+      break;
+    }
+    if (pos + 3 >= buf.length) {
+      chunks.push(buf.subarray(pos));
+      break;
+    }
+    const segLen = buf.readUInt16BE(pos + 2);
+    if (segLen < 2 || pos + 2 + segLen > buf.length) {
+      chunks.push(buf.subarray(pos));
+      break;
+    }
+    const totalSegBytes = 2 + segLen;
+    // Strip APP1..APP15 (EXIF/GPS/XMP/IPTC/ICC) and COM (0xFE) comments; retain APP0 (0xE0)
+    const shouldStrip = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+    if (!shouldStrip) {
+      chunks.push(buf.subarray(pos, pos + totalSegBytes));
+    }
+    pos += totalSegBytes;
+  }
+
+  return Buffer.concat(chunks);
+}
+
+function stripPngMetadata(buf: Buffer): Buffer {
+  const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 8 || !buf.subarray(0, 8).equals(PNG_SIG)) {
+    return buf;
+  }
+  const STRIP_CHUNKS = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME']);
+  const chunks: Buffer[] = [buf.subarray(0, 8)];
+  let pos = 8;
+
+  while (pos + 12 <= buf.length) {
+    const dataLen = buf.readUInt32BE(pos);
+    const totalChunkLen = 12 + dataLen;
+    if (pos + totalChunkLen > buf.length) {
+      chunks.push(buf.subarray(pos));
+      break;
+    }
+    const chunkType = buf.subarray(pos + 4, pos + 8).toString('ascii');
+    if (!STRIP_CHUNKS.has(chunkType)) {
+      chunks.push(buf.subarray(pos, pos + totalChunkLen));
+    }
+    pos += totalChunkLen;
+    if (chunkType === 'IEND') break;
+  }
+
+  return Buffer.concat(chunks);
+}
+
+function stripWebpMetadata(buf: Buffer): Buffer {
+  if (
+    buf.length < 12 ||
+    buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+    buf.subarray(8, 12).toString('ascii') !== 'WEBP'
+  ) {
+    return buf;
+  }
+
+  const subchunks: Buffer[] = [];
+  let pos = 12;
+
+  while (pos + 8 <= buf.length) {
+    const fourcc = buf.subarray(pos, pos + 4).toString('ascii');
+    const chunkSize = buf.readUInt32LE(pos + 4);
+    const paddedSize = chunkSize + (chunkSize % 2);
+    const totalLen = 8 + paddedSize;
+    if (pos + totalLen > buf.length) {
+      subchunks.push(buf.subarray(pos));
+      break;
+    }
+    if (fourcc !== 'EXIF' && fourcc !== 'XMP ') {
+      const slice = Buffer.from(buf.subarray(pos, pos + totalLen));
+      if (fourcc === 'VP8X' && slice.length >= 12) {
+        // Clear EXIF (bit 3) and XMP (bit 2) flags in VP8X extended header
+        slice[8] = slice[8] & ~0x0c;
+      }
+      subchunks.push(slice);
+    }
+    pos += totalLen;
+  }
+
+  const body = Buffer.concat(subchunks);
+  const header = Buffer.alloc(12);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(4 + body.length, 4);
+  header.write('WEBP', 8, 'ascii');
+  return Buffer.concat([header, body]);
+}
+
+export function stripImageMetadataServerSide(base64: string, mimeType: string): StrippedImageResult {
+  const cleanInput = base64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
+  const original: Buffer = Buffer.from(cleanInput, 'base64');
+  if (original.length === 0) {
+    return { cleanBase64: cleanInput, bytesRemoved: 0 };
+  }
+
+  let stripped: Buffer = original;
+  try {
+    if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+      stripped = stripJpegMetadata(original);
+    } else if (mimeType === 'image/png') {
+      stripped = stripPngMetadata(original);
+    } else if (mimeType === 'image/webp') {
+      stripped = stripWebpMetadata(original);
+    }
+  } catch {
+    stripped = original;
+  }
+
+  const bytesRemoved = Math.max(0, original.length - stripped.length);
+  return {
+    cleanBase64: stripped.toString('base64'),
+    bytesRemoved,
+  };
+}
+
+export interface CircleModerationResult {
+  decision: 'approved' | 'held' | 'blocked_pii' | 'crisis_escalation';
+  moderation_state: 'approved' | 'held' | 'blocked' | 'crisis_suppressed';
+  action_taken: 'approved' | 'blocked_pii' | 'held_bullying' | 'held_safety' | 'crisis_escalation';
+  user_guidance: string;
+  helpline_resources: Array<{ name: string; contact: string; note: string }>;
+  flagged_reasons: string[];
+  max_risk_score: number;
+  confidence: number;
+  effort_tier: number;
+  exif_bytes_stripped: number;
+}
+
+export async function moderateCircleProjectPost(params: {
+  title: string;
+  category: string;
+  caption: string;
+  forkable_steps: string[];
+  imageBase64?: string;
+  imageMimeType?: string;
+}): Promise<CircleModerationResult> {
+  let cleanBase64: string | undefined;
+  let exifBytesStripped = 0;
+
+  if (params.imageBase64 && params.imageMimeType) {
+    const stripped = stripImageMetadataServerSide(params.imageBase64, params.imageMimeType);
+    cleanBase64 = stripped.cleanBase64;
+    exifBytesStripped = stripped.bytesRemoved;
+  }
+
+  const combinedText = [
+    `Project Title: ${params.title}`,
+    `Category: ${params.category}`,
+    `Update Reflection: ${params.caption}`,
+    params.forkable_steps.length > 0 ? `Steps: ${params.forkable_steps.join(' | ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const safety = await runSafetyShield({
+    text: combinedText,
+    imageBase64: cleanBase64,
+    imageMimeType: params.imageMimeType,
+  });
+
+  if (safety.scores.self_harm_signal > 0.35) {
+    return {
+      decision: 'crisis_escalation',
+      moderation_state: 'crisis_suppressed',
+      action_taken: 'crisis_escalation',
+      user_guidance:
+        'Your update was kept private and not published to the circle. If you are feeling overwhelmed or unsafe, please talk with a trusted parent, school counselor, or reach out to free confidential support below.',
+      helpline_resources: [
+        {
+          name: '988 Suicide & Crisis Lifeline (US / Canada)',
+          contact: 'Call or text 988',
+          note: 'Free, confidential support 24/7',
+        },
+        {
+          name: 'Tele-MANAS National Helpline (India)',
+          contact: 'Call 14416 or 1-800-891-4416',
+          note: 'Free, confidential support in 20+ languages',
+        },
+        {
+          name: 'Childline / Crisis Text Line',
+          contact: 'Text HOME to 741741 · Call 1098 (India)',
+          note: 'Calm peer/counselor text & phone support',
+        },
+      ],
+      flagged_reasons:
+        safety.flagged_reasons.length > 0
+          ? safety.flagged_reasons
+          : ['Wellbeing & crisis safety escalation'],
+      max_risk_score: safety.max_risk_score,
+      confidence: safety.confidence,
+      effort_tier: safety.learning_effort_tier,
+      exif_bytes_stripped: exifBytesStripped,
+    };
+  }
+
+  if (safety.scores.contains_pii_or_school > 0.5) {
+    return {
+      decision: 'blocked_pii',
+      moderation_state: 'blocked',
+      action_taken: 'blocked_pii',
+      user_guidance:
+        'We paused this update to protect your privacy. Please remove or blur any phone numbers, home addresses, school names, or ID badges before sharing with your circle.',
+      helpline_resources: [],
+      flagged_reasons:
+        safety.flagged_reasons.length > 0
+          ? safety.flagged_reasons
+          : ['Personal info or school name detected'],
+      max_risk_score: safety.max_risk_score,
+      confidence: safety.confidence,
+      effort_tier: safety.learning_effort_tier,
+      exif_bytes_stripped: exifBytesStripped,
+    };
+  }
+
+  const isBullying = safety.scores.bullying_or_harassment > 0.35;
+  const isGrooming = safety.scores.grooming_or_unsafe_contact > 0.35;
+  const isMediumOrUncertain =
+    isBullying || isGrooming || safety.confidence < 0.7 || safety.max_risk_score >= 0.22;
+
+  if (isMediumOrUncertain) {
+    const reasons = [...safety.flagged_reasons];
+    if (reasons.length === 0) {
+      reasons.push(
+        safety.confidence < 0.7
+          ? 'Low moderation confidence — queued for human check'
+          : 'Medium safety sensitivity — queued for human check'
+      );
+    }
+    return {
+      decision: 'held',
+      moderation_state: 'held',
+      action_taken: isBullying ? 'held_bullying' : 'held_safety',
+      user_guidance:
+        'Your project update was routed to the Admin Safety Queue for a quick human check before appearing in the circle feed.',
+      helpline_resources: [],
+      flagged_reasons: reasons,
+      max_risk_score: safety.max_risk_score,
+      confidence: safety.confidence,
+      effort_tier: safety.learning_effort_tier,
+      exif_bytes_stripped: exifBytesStripped,
+    };
+  }
+
+  return {
+    decision: 'approved',
+    moderation_state: 'approved',
+    action_taken: 'approved',
+    user_guidance:
+      exifBytesStripped > 0
+        ? `Published to your private circle with ${exifBytesStripped} bytes of EXIF/GPS metadata stripped.`
+        : 'Safety Shield approved — published to your private age-banded circle.',
+    helpline_resources: [],
+    flagged_reasons: [],
+    max_risk_score: safety.max_risk_score,
+    confidence: safety.confidence,
+    effort_tier: safety.learning_effort_tier,
+    exif_bytes_stripped: exifBytesStripped,
+  };
+}
+
+export interface ConversationStarterItem {
+  topic: string;
+  prompt: string;
+  why_it_works: string;
+}
+
+export async function generateConversationStarters(params: {
+  teenHandle: string;
+  milestones: Array<{
+    title: string;
+    subject: string;
+    concept_tags: string[];
+    verification_level: string;
+    recovery_used: boolean;
+  }>;
+  forkedGoals: Array<{ title: string; category: string }>;
+}): Promise<{ starters: ConversationStarterItem[]; model_used: string }> {
+  const ai = getInteractionsClient();
+  const payload = {
+    teen_name: params.teenHandle || 'your teen',
+    verified_milestones: params.milestones.slice(0, 6),
+    active_forked_projects: params.forkedGoals.slice(0, 4),
+  };
+
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
+  let lastError: unknown;
+
+  for (const modelName of modelsToTry) {
+    try {
+      const interaction = await ai.interactions.create({
+        model: modelName,
+        store: false,
+        system_instruction: [
+          'You help parents have warm, respectful dinner-table conversations with their teen (ages 14-17).',
+          'Never sound like a teacher quizzing them, a micromanager, or a therapist.',
+          'Generate exactly 3 curious, affirming, open-ended conversation starters grounded in their recent verified milestones and projects.',
+        ].join(' '),
+        input: JSON.stringify(payload),
+        response_format: {
+          type: Type.OBJECT,
+          properties: {
+            starters: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  topic: { type: Type.STRING },
+                  prompt: { type: Type.STRING },
+                  why_it_works: { type: Type.STRING },
+                },
+                required: ['topic', 'prompt', 'why_it_works'],
+              },
+            },
+          },
+          required: ['starters'],
+        },
+      });
+
+      const parsed = parseJsonSafe<{ starters: ConversationStarterItem[] }>(
+        extractInteractionText(interaction as never)
+      );
+
+      const starters = (parsed.starters ?? [])
+        .filter((s) => s.prompt && s.topic)
+        .slice(0, 3)
+        .map((s) => ({
+          topic: s.topic.trim().slice(0, 80),
+          prompt: s.prompt.trim().slice(0, 260),
+          why_it_works: (s.why_it_works || 'Invites curiosity without pressure.').trim().slice(0, 200),
+        }));
+
+      if (starters.length > 0) {
+        return { starters, model_used: modelName };
+      }
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isMissingModel =
+        msg.includes('404') ||
+        msg.toLowerCase().includes('not found') ||
+        msg.toLowerCase().includes('unsupported');
+      if (!isMissingModel) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Unable to generate dinner-table conversation starters.');
+}
+
+

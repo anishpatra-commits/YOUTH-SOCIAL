@@ -264,7 +264,6 @@ export function LiveOralDefenseModal({
         const achievementId = `ach_${sessionId}`;
         const achievementTitle = `Oral Defense: ${curriculumTopic}`;
 
-        // Mint bespoke SVG Proof Artifact crest + SHA-256 milestone hash
         try {
           const badgeResp = await fetch('/api/achievements/mint-badge', {
             method: 'POST',
@@ -312,7 +311,6 @@ export function LiveOralDefenseModal({
           proof_artifact_svg: proofArtifactSvg,
         });
 
-        // Embed mastered concepts into My Constellation
         const conceptsToEmbed =
           gradeData.mastered_tags.length > 0
             ? gradeData.mastered_tags
@@ -388,7 +386,6 @@ export function LiveOralDefenseModal({
     onDefenseCompleted,
   ]);
 
-  // Connect WebSocket + Mic + AudioContexts on mount
   useEffect(() => {
     let cancelled = false;
 
@@ -397,8 +394,9 @@ export function LiveOralDefenseModal({
         const token = await getIdToken();
         if (cancelled) return;
 
-        // 24kHz playback context
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         const outputCtx = new AudioCtx({ sampleRate: 24000 });
         if (outputCtx.state === 'suspended') {
           await outputCtx.resume().catch(() => undefined);
@@ -482,12 +480,13 @@ export function LiveOralDefenseModal({
 
         ws.onerror = () => {
           if (!finishedRef.current) {
-            setStatusMessage('Voice link unavailable — use the typed defense box below and click Finish to score.');
+            setStatusMessage(
+              'Voice link unavailable — use the typed defense box below and click Finish to score.'
+            );
             setStatus('live');
           }
         };
 
-        // Request 16kHz mic input (with graceful fallback if preview iframe blocks mic)
         if (!navigator.mediaDevices?.getUserMedia) {
           setMicState('blocked');
           return;
@@ -562,7 +561,6 @@ export function LiveOralDefenseModal({
     };
   }, [getIdToken, subject, curriculumTopic, conceptTags, appendTurn, stopAudioAndSocket]);
 
-  // 90-second countdown timer
   useEffect(() => {
     if (status !== 'live') return;
     const timer = window.setInterval(() => {
@@ -597,80 +595,87 @@ export function LiveOralDefenseModal({
 
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
-  const waveBars = Array.from({ length: 18 }, (_, i) => {
-    const energy = peerSpeaking ? 0.65 : micState === 'active' ? Math.max(0.14, micLevel) : 0.1;
-    const shape = Math.sin((i / 17) * Math.PI);
-    return Math.max(14, Math.round((shape * energy + (i % 3 === 0 ? 0.15 : 0.08)) * 44));
+  const waveEnergy = peerSpeaking
+    ? 0.72
+    : micState === 'active'
+    ? Math.max(0.18, micLevel)
+    : 0.12;
+  const ringSpokes = Array.from({ length: 36 }, (_, idx) => {
+    const angle = (idx / 36) * Math.PI * 2;
+    const harmonic = 0.5 + 0.5 * Math.sin(idx * 0.9 + secondsLeft * 1.4);
+    const len = 5 + harmonic * waveEnergy * 18;
+    const r1 = 52;
+    const r2 = r1 + len;
+    return {
+      x1: 76 + Math.cos(angle) * r1,
+      y1: 76 + Math.sin(angle) * r1,
+      x2: 76 + Math.cos(angle) * r2,
+      y2: 76 + Math.sin(angle) * r2,
+    };
   });
+  const timerProgress = (secondsLeft / 90) * (2 * Math.PI * 46);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Teach-It-Back 90-Second Live Oral Defense"
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4"
     >
-      <div className="max-w-2xl w-full bg-[#0F172A] text-slate-100 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="max-w-2xl w-full glass-modal rounded-3xl p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto text-slate-900 dark:text-slate-100">
         {/* Top Bar */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-sky-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Teach-It-Back · {liveModelName}</span>
               <span aria-hidden="true">·</span>
               <span>{subject}</span>
             </div>
-            <h2 className="mt-1 text-xl font-semibold text-white">
+            <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
               {curriculumTopic}
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Concepts seeded: {conceptTags.join(' · ')}
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-center">
-              <p className="font-mono text-lg font-bold text-white tabular-nums">
-                {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                stopAudioAndSocket();
-                onClose();
-              }}
-              aria-label="Close Oral Defense"
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              stopAudioAndSocket();
+              onClose();
+            }}
+            aria-label="Close Oral Defense"
+            className="p-2 rounded-full glass-subcard text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Iframe Microphone Hint */}
-        <div className="px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-300">
+        <div className="px-4 py-3 rounded-2xl glass-subcard flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
             {micState === 'active' ? (
               <>
-                <Mic className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Mic className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
                 <span>Microphone live (16kHz PCM streaming)</span>
               </>
             ) : micState === 'muted' ? (
               <>
-                <MicOff className="w-4 h-4 text-amber-400 shrink-0" />
+                <MicOff className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
                 <span>Microphone muted — unmute or type below</span>
               </>
             ) : micState === 'blocked' ? (
               <>
-                <MicOff className="w-4 h-4 text-amber-400 shrink-0" />
+                <MicOff className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
                 <span>
                   Preview frame blocked microphone access — open in a new tab or type your defense below.
                 </span>
               </>
             ) : (
               <>
-                <Loader2 className="w-4 h-4 text-sky-400 animate-spin shrink-0" />
+                <Loader2 className="w-4 h-4 text-sky-500 dark:text-sky-400 animate-spin shrink-0" />
                 <span>Requesting microphone access...</span>
               </>
             )}
@@ -681,7 +686,7 @@ export function LiveOralDefenseModal({
               <button
                 type="button"
                 onClick={handleToggleMute}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-200 font-medium cursor-pointer"
+                className="px-3 py-1.5 rounded-full glass-pill-secondary text-xs cursor-pointer"
               >
                 {micState === 'muted' ? 'Unmute Mic' : 'Mute Mic'}
               </button>
@@ -690,7 +695,7 @@ export function LiveOralDefenseModal({
               href={window.location.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2.5 py-1.5 rounded-lg border border-sky-700/60 bg-sky-950/50 hover:bg-sky-900/60 text-sky-300 font-medium inline-flex items-center gap-1 whitespace-nowrap"
+              className="px-3 py-1.5 rounded-full border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-[#0E6B76] dark:text-sky-300 font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
             >
               <span>Open in new tab for mic</span>
               <ExternalLink className="w-3 h-3" />
@@ -698,24 +703,82 @@ export function LiveOralDefenseModal({
           </div>
         </div>
 
-        {/* Live Audio Waveform & Peer Status */}
-        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col items-center justify-center space-y-3">
-          <div className="h-12 flex items-center justify-center gap-1.5" aria-hidden="true">
-            {waveBars.map((h, idx) => (
-              <span
-                key={idx}
-                style={{ height: `${h}px` }}
-                className={`w-1.5 rounded-full transition-all duration-100 ${
-                  peerSpeaking
-                    ? 'bg-sky-400'
-                    : micState === 'active'
-                    ? 'bg-emerald-400'
-                    : 'bg-slate-700'
-                }`}
+        {/* Glowing Animated Radial Soundwave Visualizer around 90s Timer */}
+        <div className="relative rounded-3xl bg-[#070C1A] border border-white/15 p-5 flex flex-col items-center justify-center space-y-3 overflow-hidden shadow-inner">
+          <div
+            aria-hidden="true"
+            className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${
+              peerSpeaking
+                ? 'bg-[radial-gradient(circle_at_center,rgba(14,165,233,0.22),transparent_65%)]'
+                : micState === 'active'
+                ? 'bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.2),transparent_65%)]'
+                : 'bg-[radial-gradient(circle_at_center,rgba(14,107,118,0.16),transparent_65%)]'
+            }`}
+          />
+
+          <div className="relative w-40 h-40 flex items-center justify-center">
+            <svg
+              viewBox="0 0 152 152"
+              className="w-40 h-40"
+              aria-hidden="true"
+            >
+              {/* Radial Soundwave Spokes */}
+              {ringSpokes.map((sp, i) => (
+                <line
+                  key={i}
+                  x1={sp.x1}
+                  y1={sp.y1}
+                  x2={sp.x2}
+                  y2={sp.y2}
+                  stroke={
+                    peerSpeaking
+                      ? '#38BDF8'
+                      : micState === 'active'
+                      ? '#34D399'
+                      : '#475569'
+                  }
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeOpacity={peerSpeaking || micState === 'active' ? 0.9 : 0.45}
+                  className="transition-all duration-100"
+                />
+              ))}
+
+              {/* Outer Countdown Ring */}
+              <circle
+                cx="76"
+                cy="76"
+                r="46"
+                fill="rgba(15, 23, 42, 0.72)"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="3"
               />
-            ))}
+              <circle
+                cx="76"
+                cy="76"
+                r="46"
+                fill="none"
+                stroke={peerSpeaking ? '#38BDF8' : '#10B981'}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 46}
+                strokeDashoffset={2 * Math.PI * 46 - timerProgress}
+                transform="rotate(-90 76 76)"
+                className="transition-all duration-500"
+              />
+            </svg>
+
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-mono text-2xl font-bold text-white tabular-nums tracking-tight">
+                {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+              </span>
+              <span className="text-[10px] font-medium uppercase tracking-wider text-sky-300/80 mt-0.5">
+                {peerSpeaking ? 'Peer asking' : micState === 'active' ? 'Listening' : '90s timer'}
+              </span>
+            </div>
           </div>
-          <p className="text-xs text-slate-300 flex items-center gap-1.5 text-center">
+
+          <p className="relative text-xs text-slate-200 flex items-center gap-1.5 text-center">
             {status === 'grading' ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
@@ -733,19 +796,19 @@ export function LiveOralDefenseModal({
         </div>
 
         {/* Live Transcript Feed */}
-        <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 h-44 overflow-y-auto space-y-2.5">
+        <div className="glass-subcard rounded-2xl p-4 h-44 overflow-y-auto space-y-2.5">
           {turns.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-10">
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-10">
               Your curious study peer will ask 2–3 short &ldquo;why?&rdquo; questions here. Speak naturally or type below!
             </p>
           ) : (
             turns.map((turn, idx) => (
               <div
                 key={idx}
-                className={`text-xs leading-relaxed p-2.5 rounded-lg ${
+                className={`text-xs leading-relaxed p-3 rounded-xl border ${
                   turn.speaker === 'peer'
-                    ? 'bg-slate-800/90 text-sky-100 border border-slate-700/70'
-                    : 'bg-teal-950/70 text-emerald-100 border border-teal-800/60 ml-6'
+                    ? 'bg-sky-500/10 border-sky-500/25 text-slate-900 dark:text-sky-100'
+                    : 'bg-emerald-500/12 border-emerald-500/30 text-slate-900 dark:text-emerald-100 ml-6'
                 }`}
               >
                 <span className="font-semibold text-[11px] uppercase tracking-wider opacity-75 mr-2">
@@ -767,12 +830,12 @@ export function LiveOralDefenseModal({
             placeholder="Backup typed response (if mic is blocked or noisy)..."
             value={typedReply}
             onChange={(e) => setTypedReply(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-900 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+            className="flex-1 px-4 py-2.5 rounded-full glass-input text-xs"
           />
           <button
             type="submit"
             disabled={status === 'grading' || !typedReply.trim()}
-            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-medium text-white flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
             <span>Send</span>
@@ -780,15 +843,15 @@ export function LiveOralDefenseModal({
         </form>
 
         {/* Finish & Score Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
-          <span className="text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
             Scored with Decisions API · Mastered stars sync to My Constellation
           </span>
           <button
             type="button"
             disabled={status === 'grading'}
             onClick={() => void handleFinishDefense()}
-            className="px-5 py-2.5 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 glass-pill-primary text-xs flex items-center gap-2 cursor-pointer"
           >
             {status === 'grading' ? (
               <>

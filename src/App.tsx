@@ -1,103 +1,462 @@
-import { useState } from 'react';
-import { Award, BookOpen, CheckCircle2, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Award,
+  CheckCircle2,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  UserCheck,
+} from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { StudyProofStudio } from './components/StudyProofStudio';
 import { TeenAchievementsPanel } from './components/TeenAchievementsPanel';
 import { ParentInboxView } from './components/ParentInboxView';
 import { DiscoverDeckView } from './components/DiscoverDeckView';
 import { ConstellationView } from './components/ConstellationView';
+import { CirclesView } from './components/CirclesView';
+import { AdminSafetyQueueView } from './components/AdminSafetyQueueView';
+import { VerifyPassportPage } from './components/VerifyPassportPage';
 
-type TeenTab = 'discover' | 'studio' | 'constellation' | 'achievements';
+type TeenTab = 'discover' | 'studio' | 'constellation' | 'circles' | 'achievements';
+
+interface PreviewStar {
+  id: string;
+  label: string;
+  domain: string;
+  x: number;
+  y: number;
+  mastery: string;
+  status: 'fresh' | 'refresh';
+  peers: string[];
+}
+
+const HERO_PREVIEW_STARS: PreviewStar[] = [
+  {
+    id: 'light',
+    label: 'Light Reactions',
+    domain: 'Biology',
+    x: 92,
+    y: 78,
+    mastery: '96% · 90s Oral Defense',
+    status: 'fresh',
+    peers: ['calvin', 'atp'],
+  },
+  {
+    id: 'calvin',
+    label: 'Calvin Cycle',
+    domain: 'Biology',
+    x: 204,
+    y: 58,
+    mastery: '92% · Grounded Quiz',
+    status: 'fresh',
+    peers: ['light', 'atp', 'carbon'],
+  },
+  {
+    id: 'atp',
+    label: 'ATP Synthase',
+    domain: 'Biochemistry',
+    x: 158,
+    y: 146,
+    mastery: '89% · Connected Node',
+    status: 'fresh',
+    peers: ['light', 'calvin', 'optics'],
+  },
+  {
+    id: 'carbon',
+    label: 'RuBisCO Fixation',
+    domain: 'Biology',
+    x: 288,
+    y: 108,
+    mastery: 'Needs 2-Min Refresh',
+    status: 'refresh',
+    peers: ['calvin'],
+  },
+  {
+    id: 'optics',
+    label: 'Photon Absorption',
+    domain: 'Physics',
+    x: 68,
+    y: 162,
+    mastery: '94% · Cross-Subject Link',
+    status: 'fresh',
+    peers: ['atp'],
+  },
+];
+
+function extractVerifyHash(pathname: string): string | null {
+  const match = /^\/verify\/([a-zA-Z0-9_-]+)\/?$/.exec(pathname.trim());
+  return match ? match[1] : null;
+}
+
+function AmbientAuroraLayer() {
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 overflow-hidden pointer-events-none z-0 print-hidden"
+    >
+      {/* Base Observatory gradient */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#F4F7FB] via-[#EDF4FB] to-[#F8FAFC] dark:from-[#060913] dark:via-[#080E1E] dark:to-[#0B1120] transition-colors duration-300" />
+
+      {/* Top-left Deep Teal / Cyan Aurora Orb */}
+      <div className="aurora-orb-a absolute -top-28 -left-24 w-[36rem] h-[36rem] rounded-full bg-[#0EA5E9]/14 dark:bg-[#0E6B76]/35 blur-[120px]" />
+
+      {/* Right-center Electric Cyan Aurora Orb */}
+      <div className="aurora-orb-b absolute top-1/4 -right-28 w-[34rem] h-[34rem] rounded-full bg-[#38BDF8]/16 dark:bg-[#0EA5E9]/22 blur-[130px]" />
+
+      {/* Bottom Soft Violet / Amber Aurora Orb */}
+      <div className="aurora-orb-c absolute -bottom-32 left-1/3 w-[32rem] h-[32rem] rounded-full bg-amber-400/12 dark:bg-violet-600/18 blur-[135px]" />
+
+      {/* Subtle Ambient Warm Amber Accent Orb */}
+      <div className="aurora-orb-a absolute bottom-12 right-1/4 w-[22rem] h-[22rem] rounded-full bg-teal-400/10 dark:bg-amber-500/10 blur-[120px]" />
+    </div>
+  );
+}
+
+function HeroObservatoryPreview() {
+  const [activeStarId, setActiveStarId] = useState<string>('calvin');
+  const activeStar =
+    HERO_PREVIEW_STARS.find((s) => s.id === activeStarId) ?? HERO_PREVIEW_STARS[1];
+
+  const starById = new Map(HERO_PREVIEW_STARS.map((s) => [s.id, s]));
+  const edges: Array<[PreviewStar, PreviewStar]> = [];
+  const seen = new Set<string>();
+  for (const star of HERO_PREVIEW_STARS) {
+    for (const peerId of star.peers) {
+      const peer = starById.get(peerId);
+      if (!peer) continue;
+      const key = [star.id, peer.id].sort().join('-');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      edges.push([star, peer]);
+    }
+  }
+
+  return (
+    <div className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5 relative overflow-hidden">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0E6B76] dark:text-sky-400">
+            Interactive Preview · Observatory
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+            Constellation &amp; Proof Artifact
+          </h2>
+        </div>
+        <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-sky-500/12 text-[#0E6B76] dark:text-sky-300 border border-sky-500/25">
+          sim &gt; 0.78
+        </span>
+      </div>
+
+      {/* Live Miniature Constellation Canvas */}
+      <div className="rounded-2xl bg-[#070C1A] border border-slate-800/80 dark:border-white/15 p-3 shadow-inner">
+        <svg
+          viewBox="0 0 360 205"
+          role="img"
+          aria-label="Interactive miniature constellation preview"
+          className="w-full h-44 select-none"
+        >
+          <defs>
+            <radialGradient id="heroStarGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.65" />
+              <stop offset="65%" stopColor="#0EA5E9" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          <g opacity="0.16" stroke="#94A3B8" fill="none" strokeWidth="1">
+            <circle cx="180" cy="104" r="56" strokeDasharray="3 4" />
+            <circle cx="180" cy="104" r="98" strokeDasharray="3 5" />
+          </g>
+
+          {edges.map(([a, b]) => {
+            const highlighted = a.id === activeStar.id || b.id === activeStar.id;
+            return (
+              <line
+                key={`${a.id}-${b.id}`}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                stroke={highlighted ? '#38BDF8' : '#334155'}
+                strokeWidth={highlighted ? 2 : 1.2}
+                strokeOpacity={highlighted ? 0.95 : 0.7}
+              />
+            );
+          })}
+
+          {HERO_PREVIEW_STARS.map((star) => {
+            const isSelected = star.id === activeStar.id;
+            const isFresh = star.status === 'fresh';
+            return (
+              <g
+                key={star.id}
+                transform={`translate(${star.x}, ${star.y})`}
+                onClick={() => setActiveStarId(star.id)}
+                onMouseEnter={() => setActiveStarId(star.id)}
+                className="cursor-pointer"
+              >
+                {isFresh ? (
+                  <circle
+                    r={isSelected ? 22 : 16}
+                    fill="url(#heroStarGlow)"
+                    className="observatory-star-pulse"
+                  />
+                ) : (
+                  <circle
+                    r={isSelected ? 16 : 12}
+                    fill="none"
+                    stroke="#F59E0B"
+                    strokeOpacity="0.6"
+                    strokeDasharray="3 3"
+                    strokeWidth="1.2"
+                  />
+                )}
+                {isSelected && (
+                  <circle
+                    r="10.5"
+                    fill="none"
+                    stroke="#F8FAFC"
+                    strokeWidth="1.2"
+                    strokeOpacity="0.85"
+                  />
+                )}
+                <circle
+                  r={isSelected ? 5.5 : 4.5}
+                  fill={isFresh ? '#0EA5E9' : '#94A3B8'}
+                  stroke={isFresh ? '#E0F2FE' : '#F59E0B'}
+                  strokeWidth="1.4"
+                />
+                <text
+                  y="17"
+                  textAnchor="middle"
+                  fill={isFresh ? '#E2E8F0' : '#94A3B8'}
+                  fontSize="9.5"
+                  fontWeight={isSelected ? '600' : '500'}
+                >
+                  {star.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        <div className="mt-1 px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-medium text-sky-200 truncate">
+            {activeStar.domain} · {activeStar.label}
+          </span>
+          <span
+            className={`font-mono shrink-0 ${
+              activeStar.status === 'refresh' ? 'text-amber-300' : 'text-emerald-300'
+            }`}
+          >
+            {activeStar.mastery}
+          </span>
+        </div>
+      </div>
+
+      {/* Collectible Bespoke SVG Crest Preview */}
+      <div className="glass-subcard rounded-2xl p-4 flex items-center gap-4">
+        <div className="shimmer-crest-frame shrink-0">
+          <div className="w-16 h-16 rounded-[14px] bg-[#070C1A] flex items-center justify-center overflow-hidden">
+            <svg
+              viewBox="0 0 120 120"
+              role="img"
+              aria-label="Sample bespoke ProofCraft geometric crest"
+              className="w-full h-full"
+            >
+              <defs>
+                <linearGradient id="crestGradHero" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="55%" stopColor="#0E6B76" />
+                  <stop offset="100%" stopColor="#F59E0B" />
+                </linearGradient>
+              </defs>
+              <polygon
+                points="60,12 102,36 102,84 60,108 18,84 18,36"
+                fill="none"
+                stroke="url(#crestGradHero)"
+                strokeWidth="2.5"
+              />
+              <circle cx="60" cy="60" r="24" fill="none" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 3" />
+              <circle cx="60" cy="36" r="4.2" fill="#38BDF8" />
+              <circle cx="80" cy="70" r="4.2" fill="#F59E0B" />
+              <circle cx="40" cy="70" r="4.2" fill="#10B981" />
+              <line x1="60" y1="36" x2="80" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
+              <line x1="80" y1="70" x2="40" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
+              <line x1="40" y1="70" x2="60" y2="36" stroke="#94A3B8" strokeWidth="1.5" />
+            </svg>
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2 text-[11px] font-semibold">
+            <span className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+              <Award className="w-3.5 h-3.5" />
+              <span>Parent-Verified</span>
+            </span>
+            <span className="text-slate-400">·</span>
+            <span className="text-[#0E6B76] dark:text-sky-300 font-mono">96%</span>
+          </div>
+          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+            Photosynthesis &amp; Cellular Energy
+          </p>
+          <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
+            SHA-256 · 8a4f9c2e17b043d1…
+          </p>
+        </div>
+      </div>
+
+      <div className="pt-1 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span>Protected by sub-second Safety Shield · Minor privacy enforced</span>
+      </div>
+    </div>
+  );
+}
 
 function WorkspaceShell() {
   const { user, profile, loading, authError, signInWithGoogle, signOut, switchDemoRole } =
     useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [teenTab, setTeenTab] = useState<TeenTab>('studio');
+  const [verifyHash, setVerifyHash] = useState<string | null>(() =>
+    extractVerifyHash(window.location.pathname)
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      setVerifyHash(extractVerifyHash(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateToVerifyHash = (hash: string) => {
+    window.history.pushState({}, '', `/verify/${hash}`);
+    setVerifyHash(hash);
+  };
+
+  const navigateHome = () => {
+    window.history.pushState({}, '', '/');
+    setVerifyHash(null);
+  };
+
+  if (verifyHash !== null) {
+    return (
+      <div className="relative min-h-screen">
+        <AmbientAuroraLayer />
+        <div className="relative z-10">
+          <VerifyPassportPage hash={verifyHash} onBackHome={navigateHome} />
+        </div>
+      </div>
+    );
+  }
 
   const activeRole = profile?.active_demo_role ?? 'teen';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-      {/* Strict 3-Zone Top Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <span className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            ProofCraft
-          </span>
+    <div className="relative min-h-screen text-[#0F172A] dark:text-slate-100 flex flex-col">
+      <AmbientAuroraLayer />
+
+      {/* Floating Frosted Liquid Glass Header */}
+      <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 print-hidden">
+        <header className="max-w-6xl mx-auto glass-panel rounded-2xl px-4 sm:px-5 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-[#0EA5E9] to-[#0E6B76] flex items-center justify-center shadow-[0_4px_14px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]">
+              <Sparkles className="w-3.5 h-3.5 text-white" />
+            </span>
+            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+              ProofCraft
+            </span>
+          </div>
 
           {user ? (
             <>
               {/* Zone 2: Clean single-line navigation links */}
-              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+              <nav className="hidden lg:flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {activeRole === 'teen' ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setTeenTab('discover')}
-                      className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        teenTab === 'discover'
-                          ? 'text-[#0E6B76] font-semibold underline underline-offset-8 decoration-2'
-                          : 'hover:text-slate-900'
-                      }`}
-                    >
-                      Discover
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTeenTab('studio')}
-                      className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        teenTab === 'studio'
-                          ? 'text-[#0E6B76] font-semibold underline underline-offset-8 decoration-2'
-                          : 'hover:text-slate-900'
-                      }`}
-                    >
-                      Study Proof
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTeenTab('constellation')}
-                      className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        teenTab === 'constellation'
-                          ? 'text-[#0E6B76] font-semibold underline underline-offset-8 decoration-2'
-                          : 'hover:text-slate-900'
-                      }`}
-                    >
-                      My Constellation
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTeenTab('achievements')}
-                      className={`whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        teenTab === 'achievements'
-                          ? 'text-[#0E6B76] font-semibold underline underline-offset-8 decoration-2'
-                          : 'hover:text-slate-900'
-                      }`}
-                    >
-                      Achievements
-                    </button>
+                    {(
+                      [
+                        { id: 'discover', label: 'Discover' },
+                        { id: 'studio', label: 'Study Proof' },
+                        { id: 'constellation', label: 'My Constellation' },
+                        { id: 'circles', label: 'Circles' },
+                        { id: 'achievements', label: 'Achievements' },
+                      ] as Array<{ id: TeenTab; label: string }>
+                    ).map((item) => {
+                      const active = teenTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setTeenTab(item.id)}
+                          className={`px-3 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-sky-500/15 dark:bg-sky-400/15 text-[#0E6B76] dark:text-sky-300 border border-sky-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                              : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/[0.06] border border-transparent'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
                   </>
+                ) : activeRole === 'parent' ? (
+                  <span className="px-3.5 py-1.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold whitespace-nowrap shrink-0">
+                    Parent Trust Hub
+                  </span>
                 ) : (
-                  <span className="text-amber-700 font-semibold whitespace-nowrap shrink-0">
-                    Parent Verification Inbox
+                  <span className="px-3.5 py-1.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-semibold whitespace-nowrap shrink-0">
+                    Admin Safety Queue
                   </span>
                 )}
               </nav>
 
-              {/* Zone 3: Teen / Parent Role Switcher + Sign Out */}
-              <div className="flex items-center gap-3 shrink-0">
+              {/* Zone 3: Theme Toggle + Role Switcher + Sign Out */}
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={
+                    theme === 'dark'
+                      ? 'Switch to Spatial Daylight light mode'
+                      : 'Switch to Midnight Observatory dark mode'
+                  }
+                  title={
+                    theme === 'dark' ? 'Switch to Spatial Daylight' : 'Switch to Midnight Observatory'
+                  }
+                  className="px-2.5 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {theme === 'dark' ? (
+                    <>
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="hidden xl:inline">Daylight</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-3.5 h-3.5 text-sky-600" />
+                      <span className="hidden xl:inline">Midnight</span>
+                    </>
+                  )}
+                </button>
+
                 <div
                   role="group"
-                  aria-label="Teen or Parent View Switcher"
-                  className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200"
+                  aria-label="Role Switcher"
+                  className="flex items-center p-1 glass-subcard rounded-full"
                 >
                   <button
                     type="button"
                     onClick={() => switchDemoRole('teen')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeRole === 'teen'
-                        ? 'bg-white text-[#0E6B76] shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-sky-500/20 text-[#0E6B76] dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
                     }`}
                   >
                     Teen View
@@ -105,20 +464,31 @@ function WorkspaceShell() {
                   <button
                     type="button"
                     onClick={() => switchDemoRole('parent')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeRole === 'parent'
-                        ? 'bg-white text-amber-700 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-sm border border-slate-200/80 dark:border-amber-400/35'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
                     }`}
                   >
                     Parent View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchDemoRole('admin')}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      activeRole === 'admin'
+                        ? 'bg-white dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-200 shadow-sm border border-slate-200/80 dark:border-indigo-400/35'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
+                    }`}
+                  >
+                    Admin Safety
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={signOut}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Sign Out</span>
@@ -127,140 +497,121 @@ function WorkspaceShell() {
             </>
           ) : (
             <>
-              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
                 <span className="whitespace-nowrap shrink-0">Study Proof</span>
-                <span className="whitespace-nowrap shrink-0">Safety Shield</span>
+                <span className="whitespace-nowrap shrink-0">Circles &amp; Co-Op</span>
                 <span className="whitespace-nowrap shrink-0">Parent Trust</span>
               </nav>
-              <button
-                type="button"
-                onClick={signInWithGoogle}
-                className="px-4 py-2 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Sign in with Google
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8 sm:py-10">
-        {loading ? (
-          <div className="py-24 text-center text-sm text-slate-500">
-            Loading your workspace...
-          </div>
-        ) : !user ? (
-          /* Signed-Out Welcome Split Layout */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch py-6">
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-              <div className="space-y-4">
-                <p className="text-xs font-semibold text-[#0E6B76]">
-                  Privacy-first social learning · Ages 14–17
-                </p>
-                <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 leading-[1.15]">
-                  Prove what you understand, not hours on a screen.
-                </h1>
-                <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-                  Turn study notes, textbook photos, or PDFs into grounded quizzes with gentle recovery passes, automatic minor-safety checks, and 1-click parent milestone verification.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={
+                    theme === 'dark'
+                      ? 'Switch to Spatial Daylight light mode'
+                      : 'Switch to Midnight Observatory dark mode'
+                  }
+                  className="px-3 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {theme === 'dark' ? (
+                    <>
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="hidden sm:inline">Daylight</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-3.5 h-3.5 text-sky-600" />
+                      <span className="hidden sm:inline">Midnight</span>
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={signInWithGoogle}
-                  className="px-6 py-3.5 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="px-4 py-2 glass-pill-primary text-xs whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Continue with Google to Enter ProofCraft
+                  Sign in with Google
+                </button>
+              </div>
+            </>
+          )}
+        </header>
+      </div>
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        {loading ? (
+          <div className="py-24 text-center text-sm text-slate-500 dark:text-slate-400">
+            Loading your Midnight Observatory workspace...
+          </div>
+        ) : !user ? (
+          /* Signed-Out Welcome Split Layout */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch py-4 sm:py-6">
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+              <div className="space-y-4">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Privacy-first social learning · Ages 14–17</span>
+                </p>
+                <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 dark:text-white leading-[1.12]">
+                  Prove what you understand, not hours on a screen.
+                </h1>
+                <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                  Turn study notes, textbook photos, or PDFs into grounded quizzes and 90-second oral defenses, grow your Knowledge Constellation, sprint inside Zero-DM Co-Op rooms, and export a verifiable Growth Passport.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <button
+                  type="button"
+                  onClick={signInWithGoogle}
+                  className="px-7 py-3.5 glass-pill-primary text-sm cursor-pointer inline-flex items-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Continue with Google to Enter ProofCraft</span>
                 </button>
               </div>
 
               {authError && (
-                <p className="text-sm text-rose-700 font-medium">{authError}</p>
+                <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">{authError}</p>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-200">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">No open chat</p>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Zero public leaderboards or random DMs.
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+                <div className="glass-subcard rounded-2xl p-4">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Zero open DMs</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    Age-banded circles &amp; silent Co-Op Focus Rooms.
                   </p>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Minor privacy on</p>
-                  <p className="text-xs text-slate-600 mt-1">
-                    AI quiz calls run with zero server storage.
+                <div className="glass-subcard rounded-2xl p-4">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Minor privacy on</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    EXIF/GPS stripping + zero server AI log retention.
                   </p>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">1-Click Parent Trust</p>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Test Teen &amp; Parent views with one switch.
+                <div className="glass-subcard rounded-2xl p-4">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Verifiable Passport</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    Cryptographic milestone proofs + Parent Trust Hub.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-8 flex flex-col justify-between space-y-6">
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  Verification Progression
-                </p>
-                <h2 className="mt-1 text-xl font-semibold text-slate-900">
-                  From raw notes to verified milestones
-                </h2>
-              </div>
-
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-start gap-3">
-                  <BookOpen className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">1. Upload Study Material</p>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Paste notes or upload a photo/PDF with EXIF/GPS metadata stripped.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl border border-teal-200 bg-teal-50/60 flex items-start gap-3">
-                  <Award className="w-5 h-5 text-[#0E6B76] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">2. Earn Demonstrated Badge</p>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Pass a grounded quiz or complete a “Needs one more pass” recovery quiz.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/60 flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">3. Parent-Verified in 1 Click</p>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Toggle Parent View at the top to approve the milestone calmly.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-500">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>Protected by sub-second Safety Shield before saving posts</span>
-              </div>
-            </div>
+            <HeroObservatoryPreview />
           </div>
         ) : (
-          /* Signed-In Sprint 1 Workspace */
+          /* Signed-In Workspace */
           <div className="space-y-6">
-            {/* Mobile Sub-Navigation when in Teen View */}
+            {/* Tablet/Mobile Sub-Navigation when in Teen View */}
             {activeRole === 'teen' && (
-              <div className="flex md:hidden flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+              <div className="flex lg:hidden flex-wrap items-center gap-2 pb-1 print-hidden">
                 {(
                   [
                     { id: 'discover', label: 'Discover' },
                     { id: 'studio', label: 'Study Proof' },
                     { id: 'constellation', label: 'Constellation' },
+                    { id: 'circles', label: 'Circles' },
                     { id: 'achievements', label: 'Achievements' },
                   ] as Array<{ id: TeenTab; label: string }>
                 ).map((item) => (
@@ -268,10 +619,10 @@ function WorkspaceShell() {
                     key={item.id}
                     type="button"
                     onClick={() => setTeenTab(item.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
                       teenTab === item.id
-                        ? 'bg-[#0E6B76] text-white'
-                        : 'bg-white border border-slate-200 text-slate-700'
+                        ? 'glass-pill-primary'
+                        : 'glass-subcard text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {item.label}
@@ -281,17 +632,32 @@ function WorkspaceShell() {
             )}
 
             {/* Active Role Context Line */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 print-hidden">
               <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-slate-500" />
+                <UserCheck className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 <span>
-                  Signed in as <strong className="text-slate-800">{profile?.display_handle || 'Learner'}</strong>
+                  Signed in as{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {profile?.display_handle || 'Learner'}
+                  </strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
                   Active mode:{' '}
-                  <strong className={activeRole === 'parent' ? 'text-amber-700' : 'text-[#0E6B76]'}>
-                    {activeRole === 'parent' ? 'Parent / Guardian' : 'Teen Learner'}
+                  <strong
+                    className={
+                      activeRole === 'parent'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : activeRole === 'admin'
+                        ? 'text-indigo-700 dark:text-indigo-300'
+                        : 'text-[#0E6B76] dark:text-sky-400'
+                    }
+                  >
+                    {activeRole === 'parent'
+                      ? 'Parent / Guardian'
+                      : activeRole === 'admin'
+                      ? 'Admin Safety Moderator'
+                      : 'Teen Learner'}
                   </strong>
                 </span>
               </div>
@@ -307,19 +673,24 @@ function WorkspaceShell() {
               ) : teenTab === 'constellation' ? (
                 <ConstellationView
                   onGoToStudyProof={() => setTeenTab('studio')}
+                  onOpenVerifyHash={navigateToVerifyHash}
                 />
+              ) : teenTab === 'circles' ? (
+                <CirclesView />
               ) : (
                 <TeenAchievementsPanel />
               )
-            ) : (
+            ) : activeRole === 'parent' ? (
               <ParentInboxView />
+            ) : (
+              <AdminSafetyQueueView />
             )}
           </div>
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-4">
-        <div className="max-w-6xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+      <footer className="relative z-10 mt-8 px-4 sm:px-6 pb-6 print-hidden">
+        <div className="max-w-6xl mx-auto glass-panel rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
           <span>ProofCraft · Privacy-First Study Proof &amp; Parent Trust</span>
           <span>No open chat · No public leaderboards · Minor privacy enforced</span>
         </div>
@@ -331,9 +702,11 @@ function WorkspaceShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <WorkspaceShell />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <WorkspaceShell />
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

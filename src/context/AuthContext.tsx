@@ -38,6 +38,7 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   switchDemoRole: (role: DemoRole) => Promise<void>;
+  setAgeBand: (ageBand: '14-15' | '16-17') => Promise<void>;
   getIdToken: () => Promise<string>;
 }
 
@@ -150,6 +151,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const setAgeBand = async (ageBand: '14-15' | '16-17') => {
+    if (!user) return;
+    const path = `users/${user.uid}`;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        age_band: ageBand,
+        updated_at: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  };
+
   const getIdToken = async () => {
     if (!auth.currentUser) {
       throw new Error('Please sign in first.');
@@ -167,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signOut,
         switchDemoRole,
+        setAgeBand,
         getIdToken,
       }}
     >

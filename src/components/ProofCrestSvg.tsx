@@ -167,7 +167,7 @@ export function ProofCrestSvg({
   svgMarkup,
   title,
   isParentVerified = false,
-  className = 'w-14 h-14 rounded-xl border border-slate-200 bg-[#0F172A] shrink-0 overflow-hidden',
+  className = 'w-14 h-14 rounded-[14px] border border-white/15 bg-[#070C1A] shrink-0 overflow-hidden',
   iconClassName = 'w-6 h-6',
 }: ProofCrestSvgProps) {
   const rawId = useId();

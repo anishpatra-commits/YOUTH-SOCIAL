@@ -1,20 +1,153 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "DM Sans", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
-    color: #0F172A;
   }
 
-  h1, h2, .font-display {
+  h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
     text-wrap: balance;
+  }
+}
+
+@keyframes aurora-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(38px, -26px, 0) scale(1.06);
+  }
+}
+
+@keyframes aurora-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-34px, 28px, 0) scale(1.08);
+  }
+}
+
+@keyframes aurora-drift-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, 24px, 0) scale(0.96);
+  }
+}
+
+@keyframes star-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes shimmer-glint {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/75 dark:bg-white/[0.06] backdrop-blur-2xl backdrop-saturate-150 border border-slate-200/80 dark:border-white/15 shadow-[0_10px_36px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_18px_50px_rgba(2,6,23,0.52),inset_0_1px_0_rgba(255,255,255,0.22)];
+  }
+
+  .glass-subcard {
+    @apply bg-white/60 dark:bg-white/[0.04] backdrop-blur-xl backdrop-saturate-150 border border-slate-200/75 dark:border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)];
+  }
+
+  .glass-modal {
+    @apply bg-white/90 dark:bg-[#0B1120]/88 backdrop-blur-2xl backdrop-saturate-150 border border-slate-200/90 dark:border-white/15 shadow-[0_24px_64px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_28px_80px_rgba(2,6,23,0.78),inset_0_1px_0_rgba(255,255,255,0.24)];
+  }
+
+  .glass-input {
+    @apply bg-white/85 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] focus:outline-none focus:ring-2 focus:ring-sky-500/35 focus:border-sky-500/70 transition-colors;
+  }
+
+  .glass-pill-primary {
+    @apply relative overflow-hidden rounded-full bg-gradient-to-b from-[#0EA5E9] to-[#0E6B76] text-white font-semibold border border-white/25 shadow-[0_8px_24px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(255,255,255,0.42)] hover:brightness-110 active:scale-[0.98] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] disabled:opacity-55 disabled:pointer-events-none;
+  }
+
+  .glass-pill-secondary {
+    @apply rounded-full bg-white/80 dark:bg-white/[0.08] backdrop-blur-xl border border-slate-200/90 dark:border-white/15 text-slate-800 dark:text-slate-100 font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-white dark:hover:bg-white/[0.13] active:scale-[0.98] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] disabled:opacity-55;
+  }
+
+  .shimmer-crest-frame {
+    position: relative;
+    padding: 1.5px;
+    border-radius: 1rem;
+    background: linear-gradient(125deg, rgba(14, 165, 233, 0.6), rgba(255, 255, 255, 0.32), rgba(245, 158, 11, 0.55), rgba(14, 107, 118, 0.65));
+    background-size: 240% 240%;
+    animation: shimmer-glint 9s ease infinite;
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+
+.aurora-orb-a {
+  animation: aurora-drift-a 28s ease-in-out infinite;
+}
+.aurora-orb-b {
+  animation: aurora-drift-b 34s ease-in-out infinite;
+}
+.aurora-orb-c {
+  animation: aurora-drift-c 30s ease-in-out infinite;
+}
+.observatory-star-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-pulse 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb-a,
+  .aurora-orb-b,
+  .aurora-orb-c,
+  .observatory-star-pulse,
+  .shimmer-crest-frame {
+    animation: none !important;
+  }
+}
+
+@media print {
+  html, body {
+    background-color: #ffffff !important;
+    color: #0F172A !important;
+  }
+  .print-hidden {
+    display: none !important;
+  }
+  .print-passport-surface {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    color: #0F172A !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-passport-surface * {
+    color-adjust: exact !important;
   }
 }

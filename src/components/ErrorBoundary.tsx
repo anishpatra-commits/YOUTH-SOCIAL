@@ -24,21 +24,21 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
-            <h1 className="text-xl font-semibold text-slate-900">
+        <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#060913] text-[#0F172A] dark:text-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-lg w-full glass-panel rounded-3xl p-8">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               Something needs a quick reset
             </h1>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               We encountered an application error while syncing your study workspace.
             </p>
-            <pre className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 overflow-x-auto whitespace-pre-wrap">
+            <pre className="mt-4 p-3.5 rounded-2xl glass-subcard text-xs font-mono text-slate-700 dark:text-slate-300 overflow-x-auto whitespace-pre-wrap">
               {this.state.message}
             </pre>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 px-5 py-2.5 rounded-xl bg-[#0E6B76] text-white text-sm font-medium hover:bg-[#0B5660] transition-colors cursor-pointer"
+              className="mt-6 px-5 py-2.5 glass-pill-primary text-sm cursor-pointer"
             >
               Reload Studio
             </button>

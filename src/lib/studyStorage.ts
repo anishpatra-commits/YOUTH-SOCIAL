@@ -1,5 +1,6 @@
 import {
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -7,7 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
-export type DemoRole = 'teen' | 'parent';
+export type DemoRole = 'teen' | 'parent' | 'admin';
 export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced' | 'exam_prep';
 export type AchievementCategory =
   | 'Learning'
@@ -74,11 +75,16 @@ export interface StudyPostRecord {
 export interface SafetyCaseRecord {
   id: string;
   owner_id: string;
-  target_type: 'study_post' | 'study_material';
+  target_type: 'study_post' | 'study_material' | 'circle_project';
+  project_id?: string;
+  excerpt?: string;
   action_taken: 'blocked_pii' | 'held_bullying' | 'held_safety' | 'crisis_escalation';
   flagged_reasons: string[];
   max_risk_score: number;
   confidence: number;
+  review_status?: 'pending' | 'approved' | 'rejected' | 'resolved_blocked';
+  reviewer_note?: string;
+  reviewed_at?: Timestamp | null;
   created_at?: Timestamp;
 }
 
@@ -92,6 +98,56 @@ function sanitizeTags(tags: string[], fallback: string): string[] {
     .filter((t) => t.length > 0)
     .slice(0, 10);
   return cleaned.length > 0 ? cleaned : [fallback.slice(0, 80) || 'Study Concept'];
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function upsertVerifiedPassport(params: {
+  cryptographic_hash: string;
+  owner_id: string;
+  title: string;
+  subject: string;
+  verification_level: 'demonstrated' | 'parent';
+  quiz_score: number;
+  recovery_used: boolean;
+  proof_artifact_svg?: string;
+  issued_date?: string;
+  verified_at_date?: string;
+}): Promise<void> {
+  if (!/^[a-f0-9]{64}$/.test(params.cryptographic_hash)) return;
+  const passportRef = doc(db, 'verified_passports', params.cryptographic_hash);
+  try {
+    const snap = await getDoc(passportRef);
+    const svgClean = (params.proof_artifact_svg ?? '').trim().slice(0, 8000);
+    if (!snap.exists()) {
+      await setDoc(passportRef, {
+        cryptographic_hash: params.cryptographic_hash,
+        owner_id: params.owner_id,
+        title: params.title.trim().slice(0, 140),
+        subject: params.subject.trim().slice(0, 80),
+        verification_level: params.verification_level,
+        quiz_score: Math.max(0, Math.min(100, Math.round(params.quiz_score))),
+        recovery_used: Boolean(params.recovery_used),
+        proof_artifact_svg: svgClean,
+        issued_date: (params.issued_date || todayIsoDate()).slice(0, 10),
+        verified_at_date:
+          params.verification_level === 'parent'
+            ? (params.verified_at_date || todayIsoDate()).slice(0, 10)
+            : '',
+        created_at: serverTimestamp(),
+      });
+    } else if (params.verification_level === 'parent') {
+      await updateDoc(passportRef, {
+        verification_level: 'parent',
+        proof_artifact_svg: svgClean,
+        verified_at_date: (params.verified_at_date || todayIsoDate()).slice(0, 10),
+      });
+    }
+  } catch {
+    // Non-blocking sync for public verification lookup
+  }
 }
 
 export async function createStudySessionDoc(params: {
@@ -190,6 +246,17 @@ export async function issueDemonstratedAchievement(params: {
       issued_at: serverTimestamp(),
       verified_at: null,
     });
+
+    await upsertVerifiedPassport({
+      cryptographic_hash: params.cryptographic_hash,
+      owner_id: params.uid,
+      title: params.title,
+      subject: params.subject,
+      verification_level: 'demonstrated',
+      quiz_score: params.quiz_score,
+      recovery_used: params.recovery_used,
+      proof_artifact_svg: params.proof_artifact_svg,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -200,6 +267,7 @@ export async function approveAchievementByParent(params: {
   parentNote?: string;
   proofArtifactSvg?: string;
   cryptographicHash?: string;
+  achievement?: AchievementRecord;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
   const path = `achievements/${achId}`;
@@ -216,6 +284,28 @@ export async function approveAchievementByParent(params: {
       payload.cryptographic_hash = params.cryptographicHash;
     }
     await updateDoc(doc(db, 'achievements', achId), payload);
+
+    const targetHash =
+      params.cryptographicHash && /^[a-f0-9]{64}$/.test(params.cryptographicHash)
+        ? params.cryptographicHash
+        : params.achievement?.cryptographic_hash;
+
+    if (targetHash && params.achievement) {
+      await upsertVerifiedPassport({
+        cryptographic_hash: targetHash,
+        owner_id: params.achievement.owner_id,
+        title: params.achievement.title,
+        subject: params.achievement.subject,
+        verification_level: 'parent',
+        quiz_score: params.achievement.quiz_score,
+        recovery_used: params.achievement.recovery_used,
+        proof_artifact_svg: params.proofArtifactSvg || params.achievement.proof_artifact_svg,
+        issued_date: params.achievement.issued_at
+          ? params.achievement.issued_at.toDate().toISOString().slice(0, 10)
+          : todayIsoDate(),
+        verified_at_date: todayIsoDate(),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -225,6 +315,7 @@ export async function updateAchievementProofArtifact(params: {
   achievementId: string;
   proofArtifactSvg: string;
   cryptographicHash: string;
+  achievement?: AchievementRecord;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
   const path = `achievements/${achId}`;
@@ -235,6 +326,25 @@ export async function updateAchievementProofArtifact(params: {
       proof_artifact_url: '',
       cryptographic_hash: params.cryptographicHash,
     });
+
+    if (params.achievement) {
+      await upsertVerifiedPassport({
+        cryptographic_hash: params.cryptographicHash,
+        owner_id: params.achievement.owner_id,
+        title: params.achievement.title,
+        subject: params.achievement.subject,
+        verification_level: params.achievement.verification_level,
+        quiz_score: params.achievement.quiz_score,
+        recovery_used: params.achievement.recovery_used,
+        proof_artifact_svg: params.proofArtifactSvg,
+        issued_date: params.achievement.issued_at
+          ? params.achievement.issued_at.toDate().toISOString().slice(0, 10)
+          : todayIsoDate(),
+        verified_at_date: params.achievement.verified_at
+          ? params.achievement.verified_at.toDate().toISOString().slice(0, 10)
+          : '',
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -276,17 +386,20 @@ export async function saveApprovedStudyPost(params: {
 export async function logSafetyCase(params: {
   caseId: string;
   uid: string;
-  target_type: 'study_post' | 'study_material';
+  target_type: 'study_post' | 'study_material' | 'circle_project';
+  project_id?: string;
+  excerpt?: string;
   action_taken: 'blocked_pii' | 'held_bullying' | 'held_safety' | 'crisis_escalation';
   flagged_reasons: string[];
   max_risk_score: number;
   confidence: number;
+  review_status?: 'pending' | 'resolved_blocked';
 }): Promise<void> {
   const id = sanitizeId(params.caseId);
   const path = `safety_cases/${id}`;
 
   try {
-    await setDoc(doc(db, 'safety_cases', id), {
+    const payload: Record<string, unknown> = {
       owner_id: params.uid,
       target_type: params.target_type,
       action_taken: params.action_taken,
@@ -294,7 +407,17 @@ export async function logSafetyCase(params: {
       max_risk_score: Math.max(0, Math.min(1, params.max_risk_score)),
       confidence: Math.max(0, Math.min(1, params.confidence)),
       created_at: serverTimestamp(),
-    });
+    };
+    if (params.project_id) {
+      payload.project_id = sanitizeId(params.project_id);
+    }
+    if (params.excerpt) {
+      payload.excerpt = params.excerpt.trim().slice(0, 300);
+    }
+    if (params.review_status) {
+      payload.review_status = params.review_status;
+    }
+    await setDoc(doc(db, 'safety_cases', id), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }

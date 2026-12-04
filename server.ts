@@ -10,10 +10,12 @@ import {
   embedMasteredConcepts,
   extractConceptsForOralDefense,
   forkProjectPath,
+  generateConversationStarters,
   generateStudyAssessment,
   gradeOralDefense,
   gradeStudyAssessment,
   mintProofArtifactBadge,
+  moderateCircleProjectPost,
   runSafetyShield,
 } from './src/server/geminiService.ts';
 
@@ -541,6 +543,128 @@ async function startServer() {
       res.json({ embeddings });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to embed concepts.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/circles/moderate', async (req, res) => {
+    try {
+      await verifyFirebaseBearerToken(req.headers.authorization);
+
+      const { title, category, caption, forkable_steps, imageBase64, imageMimeType } = req.body as {
+        title?: unknown;
+        category?: unknown;
+        caption?: unknown;
+        forkable_steps?: unknown;
+        imageBase64?: unknown;
+        imageMimeType?: unknown;
+      };
+
+      if (typeof title !== 'string' || !title.trim() || title.trim().length > 140) {
+        res.status(400).json({ error: 'Please provide a project title (1–140 characters).' });
+        return;
+      }
+      if (typeof category !== 'string' || !category.trim() || category.trim().length > 60) {
+        res.status(400).json({ error: 'Please select a valid category.' });
+        return;
+      }
+      if (typeof caption !== 'string' || caption.trim().length < 10 || caption.trim().length > 1200) {
+        res.status(400).json({ error: 'Please write a short project update (10–1200 characters).' });
+        return;
+      }
+
+      const cleanSteps = Array.isArray(forkable_steps)
+        ? forkable_steps
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim().slice(0, 120))
+            .slice(0, 6)
+        : ['Plan the setup', 'Build & test prototype'];
+
+      const cleanBase64 = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
+      const cleanMime = typeof imageMimeType === 'string' ? imageMimeType.trim() : '';
+
+      if (cleanBase64) {
+        if (!cleanMime.startsWith('image/') || !ALLOWED_UPLOAD_MIMES.has(cleanMime)) {
+          res.status(400).json({ error: 'Unsupported image format. Upload JPG, PNG, or WebP.' });
+          return;
+        }
+        if (cleanBase64.length > 8_000_000) {
+          res.status(400).json({ error: 'Image is too large (max ~5 MB).' });
+          return;
+        }
+      }
+
+      const result = await moderateCircleProjectPost({
+        title: title.trim(),
+        category: category.trim(),
+        caption: caption.trim(),
+        forkable_steps: cleanSteps.length > 0 ? cleanSteps : ['Document build steps'],
+        imageBase64: cleanBase64 || undefined,
+        imageMimeType: cleanMime || undefined,
+      });
+
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to run circle moderation.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/parent/conversation-starters', async (req, res) => {
+    try {
+      await verifyFirebaseBearerToken(req.headers.authorization);
+
+      const { teen_handle, milestones, forked_goals } = req.body as {
+        teen_handle?: unknown;
+        milestones?: unknown;
+        forked_goals?: unknown;
+      };
+
+      const safeMilestones = Array.isArray(milestones)
+        ? milestones
+            .filter((m): m is Record<string, unknown> => typeof m === 'object' && m !== null)
+            .slice(0, 8)
+            .map((m) => ({
+              title: typeof m.title === 'string' ? m.title.slice(0, 140) : 'Verified Milestone',
+              subject: typeof m.subject === 'string' ? m.subject.slice(0, 80) : 'Learning',
+              concept_tags: Array.isArray(m.concept_tags)
+                ? m.concept_tags.filter((t): t is string => typeof t === 'string').slice(0, 6)
+                : [],
+              verification_level:
+                typeof m.verification_level === 'string' ? m.verification_level : 'demonstrated',
+              recovery_used: Boolean(m.recovery_used),
+            }))
+        : [];
+
+      const safeGoals = Array.isArray(forked_goals)
+        ? forked_goals
+            .filter((g): g is Record<string, unknown> => typeof g === 'object' && g !== null)
+            .slice(0, 6)
+            .map((g) => ({
+              title: typeof g.title === 'string' ? g.title.slice(0, 140) : 'Project Goal',
+              category: typeof g.category === 'string' ? g.category.slice(0, 60) : 'Project',
+            }))
+        : [];
+
+      if (safeMilestones.length === 0 && safeGoals.length === 0) {
+        res.status(400).json({
+          error: 'Complete at least one Study Proof milestone or Forked Path first to generate tailored starters.',
+        });
+        return;
+      }
+
+      const result = await generateConversationStarters({
+        teenHandle: typeof teen_handle === 'string' ? teen_handle.trim().slice(0, 60) : 'your teen',
+        milestones: safeMilestones,
+        forkedGoals: safeGoals,
+      });
+
+      res.json(result);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to generate dinner-table starters.';
       const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
       res.status(status).json({ error: message });
     }

@@ -31,6 +31,16 @@ import { OfflineFocusTimer } from './OfflineFocusTimer';
 type AgeFilter = 'all' | '14-15' | '16-17';
 type DifficultyFilter = 'all' | 'beginner' | 'intermediate' | 'advanced';
 
+function difficultyBadgeStyle(diff: 'beginner' | 'intermediate' | 'advanced'): string {
+  if (diff === 'beginner') {
+    return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30';
+  }
+  if (diff === 'intermediate') {
+    return 'bg-sky-500/12 text-[#0E6B76] dark:text-sky-300 border border-sky-500/30';
+  }
+  return 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30';
+}
+
 export function DiscoverDeckView() {
   const { user, getIdToken } = useAuth();
   const [projects, setProjects] = useState<DiscoverProjectDoc[]>([]);
@@ -159,8 +169,7 @@ export function DiscoverDeckView() {
   });
 
   const viewedCount = Math.min(12, viewedIds.length);
-  const progressPct = Math.round((viewedCount / 12) * 100);
-  const ringCircumference = 2 * Math.PI * 16;
+  const ringCircumference = 2 * Math.PI * 22;
   const ringOffset = ringCircumference * (1 - viewedCount / 12);
 
   const handleMarkViewed = async (projectId: string) => {
@@ -266,43 +275,51 @@ export function DiscoverDeckView() {
 
   return (
     <div className="space-y-8">
-      {/* Top Bounded Discovery Bar */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {/* Top Bounded Discovery Bar with Glowing Circular Daily Counter */}
+      <section className="glass-panel rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
-            <svg className="w-11 h-11 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
+          <div className="relative w-14 h-14 shrink-0 flex items-center justify-center rounded-full bg-sky-500/10 shadow-[0_0_24px_rgba(14,165,233,0.22)]">
+            <svg className="w-14 h-14 -rotate-90" viewBox="0 0 52 52" aria-hidden="true">
+              <defs>
+                <linearGradient id="dailyRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="100%" stopColor="#0E6B76" />
+                </linearGradient>
+              </defs>
               <circle
-                cx="20"
-                cy="20"
-                r="16"
+                cx="26"
+                cy="26"
+                r="22"
                 fill="none"
-                stroke="#E2E8F0"
-                strokeWidth="3.5"
+                stroke="currentColor"
+                className="text-slate-200 dark:text-white/10"
+                strokeWidth="4"
               />
               <circle
-                cx="20"
-                cy="20"
-                r="16"
+                cx="26"
+                cy="26"
+                r="22"
                 fill="none"
-                stroke="#0E6B76"
-                strokeWidth="3.5"
+                stroke="url(#dailyRingGrad)"
+                strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
+                className="transition-all duration-300"
               />
             </svg>
-            <span className="absolute font-mono text-[11px] font-semibold text-slate-800 tabular-nums">
-              {progressPct}%
+            <span className="absolute font-mono text-xs font-bold text-slate-900 dark:text-white tabular-nums">
+              {viewedCount}/12
             </span>
           </div>
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
               Bounded Possibility Deck
             </h1>
-            <p className="text-sm text-slate-600 mt-0.5 tabular-nums">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
               {viewedCount === 12
-                ? '12 of 12 discoveries viewed today — ready to build offline?'
-                : `${viewedCount} of 12 discoveries viewed today · Finite daily deck`}
+                ? '12 / 12 explored today — ready to build offline?'
+                : `${viewedCount} / 12 explored today · Finite daily deck`}
             </p>
           </div>
         </div>
@@ -323,25 +340,25 @@ export function DiscoverDeckView() {
                   ],
               });
             }}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-4 py-2.5 glass-pill-secondary text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Timer className="w-4 h-4 text-sky-400" />
+            <Timer className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
             <span>Take It Offline</span>
           </button>
         </div>
       </section>
 
       {rippleNotice && (
-        <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-4 text-sm text-teal-950">
+        <div className="p-4 rounded-2xl bg-sky-500/12 border border-sky-500/30 backdrop-blur-xl flex items-center justify-between gap-4 text-sm text-slate-900 dark:text-sky-100">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#0E6B76] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#0E6B76] dark:text-sky-400 shrink-0" />
             <span>{rippleNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setRippleNotice(null)}
             aria-label="Dismiss notification"
-            className="text-xs font-medium text-teal-800 hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#0E6B76] dark:text-sky-300 hover:underline cursor-pointer"
           >
             Dismiss
           </button>
@@ -351,16 +368,16 @@ export function DiscoverDeckView() {
       {/* Age Band & Difficulty Filters */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full">
             {(['all', '14-15', '16-17'] as AgeFilter[]).map((band) => (
               <button
                 key={band}
                 type="button"
                 onClick={() => setAgeFilter(band)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   ageFilter === band
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-sky-500/20 text-slate-900 dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
                 }`}
               >
                 {band === 'all' ? 'All Ages (14–17)' : `Ages ${band}`}
@@ -368,16 +385,16 @@ export function DiscoverDeckView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full">
             {(['all', 'beginner', 'intermediate', 'advanced'] as DifficultyFilter[]).map((diff) => (
               <button
                 key={diff}
                 type="button"
                 onClick={() => setDiffFilter(diff)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all whitespace-nowrap cursor-pointer ${
                   diffFilter === diff
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-sky-500/20 text-slate-900 dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
                 }`}
               >
                 {diff === 'all' ? 'All Levels' : diff}
@@ -386,23 +403,23 @@ export function DiscoverDeckView() {
           </div>
         </div>
 
-        <span className="text-xs text-slate-500 tabular-nums">
+        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           Showing {filteredProjects.length} of 12 daily paths
         </span>
       </div>
 
       {/* Possibility Deck Grid */}
       {loading ? (
-        <div className="py-16 text-center text-sm text-slate-500">
+        <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
           Loading today’s 12 curated discoveries...
         </div>
       ) : filteredProjects.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2">
-          <Compass className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-medium text-slate-800">
+        <div className="glass-panel rounded-3xl p-10 text-center space-y-2">
+          <Compass className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">
             No discoveries match that filter
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Try switching age band or difficulty level above.
           </p>
         </div>
@@ -422,50 +439,54 @@ export function DiscoverDeckView() {
                     void handleMarkViewed(project.project_id);
                   }
                 }}
-                className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between space-y-5"
+                className="glass-panel rounded-3xl p-6 flex flex-col justify-between space-y-5 transition-all duration-200 hover:-translate-y-1 hover:border-sky-400/45 dark:hover:border-sky-400/35 hover:shadow-[0_20px_48px_rgba(14,165,233,0.12)]"
               >
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-[#0E6B76]">{project.category}</span>
+                      <span className="font-semibold text-[#0E6B76] dark:text-sky-400">{project.category}</span>
                       <span aria-hidden="true">·</span>
                       <span>Ages {project.age_band}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="capitalize">{project.difficulty}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{project.offline_minutes}m offline</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${difficultyBadgeStyle(
+                          project.difficulty
+                        )}`}
+                      >
+                        {project.difficulty}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums">{project.offline_minutes}m offline</span>
                     </div>
                     {isViewed && (
-                      <span className="text-[11px] font-medium text-emerald-700">
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         Viewed
                       </span>
                     )}
                   </div>
 
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                       {project.title}
                     </h2>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Shared by @{project.creator_handle}
                     </p>
                   </div>
 
-                  <p className="text-sm text-slate-700 leading-relaxed">
+                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                     {project.summary}
                   </p>
                 </div>
 
                 {/* Structured Action-First Reactions Only */}
-                <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-4 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleReaction(project, 'learned')}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                         reactedKeys.has(`${project.project_id}:learned`)
-                          ? 'border-teal-300 bg-teal-50 text-[#0E6B76]'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-sky-400/50 bg-sky-500/15 text-[#0E6B76] dark:text-sky-300'
+                          : 'border-slate-200/80 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/[0.09]'
                       }`}
                     >
                       <Lightbulb className="w-3.5 h-3.5" />
@@ -475,10 +496,10 @@ export function DiscoverDeckView() {
                     <button
                       type="button"
                       onClick={() => handleReaction(project, 'can_help')}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                         reactedKeys.has(`${project.project_id}:can_help`)
-                          ? 'border-teal-300 bg-teal-50 text-[#0E6B76]'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-sky-400/50 bg-sky-500/15 text-[#0E6B76] dark:text-sky-300'
+                          : 'border-slate-200/80 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/[0.09]'
                       }`}
                     >
                       <HeartHandshake className="w-3.5 h-3.5" />
@@ -488,10 +509,10 @@ export function DiscoverDeckView() {
                     <button
                       type="button"
                       onClick={() => handleReaction(project, 'inspired')}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                         reactedKeys.has(`${project.project_id}:inspired`)
-                          ? 'border-amber-300 bg-amber-50 text-amber-800'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-amber-400/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                          : 'border-slate-200/80 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/[0.09]'
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
@@ -510,7 +531,7 @@ export function DiscoverDeckView() {
                         })
                       }
                       title="Start offline sprint for this project"
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                      className="px-3 py-1.5 glass-pill-secondary text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer"
                     >
                       <Timer className="w-3.5 h-3.5" />
                       <span>Offline</span>
@@ -518,7 +539,7 @@ export function DiscoverDeckView() {
                     <button
                       type="button"
                       onClick={() => openForkModal(project)}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#0E6B76] hover:bg-[#0B5660] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      className="px-4 py-1.5 glass-pill-primary text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                     >
                       <GitFork className="w-3.5 h-3.5" />
                       <span>Fork Path</span>
@@ -532,23 +553,23 @@ export function DiscoverDeckView() {
       )}
 
       {/* My Forked Goals & Milestones */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
           <div>
-            <h2 className="text-xl font-semibold text-slate-900">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               My Forked Project Paths
             </h2>
-            <p className="text-xs text-slate-600 mt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
               Paths adapted to your skill level and available tools. Check off milestones as you build offline.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500 tabular-nums">
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
             {goals.length} active path{goals.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {goals.length === 0 ? (
-          <p className="py-6 text-sm text-slate-500">
+          <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
             Click “Fork Path” on any card above to tailor its steps to your tools and budget.
           </p>
         ) : (
@@ -558,23 +579,23 @@ export function DiscoverDeckView() {
               return (
                 <div
                   key={goal.id}
-                  className="p-5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-4"
+                  className="p-5 rounded-2xl glass-subcard space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="font-medium text-[#0E6B76]">{goal.category}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-semibold text-[#0E6B76] dark:text-sky-400">{goal.category}</span>
                         <span aria-hidden="true">·</span>
                         <span className="capitalize">{goal.difficulty}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">
+                        <span className="font-mono tabular-nums">
                           {doneCount}/{goal.milestones.length} steps complete
                         </span>
                       </div>
-                      <h3 className="text-base font-semibold text-slate-900 mt-1">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">
                         {goal.title}
                       </h3>
-                      <p className="text-xs text-slate-600 mt-0.5">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                         {goal.coaching_note}
                       </p>
                     </div>
@@ -588,9 +609,9 @@ export function DiscoverDeckView() {
                           steps: goal.milestones.filter((m) => !m.completed).map((m) => m.title),
                         })
                       }
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-4 py-2 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Timer className="w-3.5 h-3.5 text-sky-400" />
+                      <Timer className="w-3.5 h-3.5 text-[#0E6B76] dark:text-sky-400" />
                       <span>Take It Offline</span>
                     </button>
                   </div>
@@ -601,31 +622,31 @@ export function DiscoverDeckView() {
                         key={m.id}
                         type="button"
                         onClick={() => toggleGoalMilestone({ goal, milestoneId: m.id })}
-                        className={`w-full text-left p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
+                        className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-start gap-3 cursor-pointer ${
                           m.completed
-                            ? 'border-emerald-200 bg-emerald-50/70'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-emerald-500/35 bg-emerald-500/12'
+                            : 'border-slate-200/80 dark:border-white/12 bg-white/75 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08]'
                         }`}
                       >
                         <CheckCircle2
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            m.completed ? 'text-emerald-600' : 'text-slate-300'
+                            m.completed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600'
                           }`}
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <span
                               className={`text-sm font-medium ${
-                                m.completed ? 'line-through text-slate-500' : 'text-slate-900'
+                                m.completed ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
                               }`}
                             >
                               {m.title}
                             </span>
-                            <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
+                            <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                               ~{m.estimated_minutes}m
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
                             {m.guidance}
                           </p>
                         </div>
@@ -645,15 +666,15 @@ export function DiscoverDeckView() {
           role="dialog"
           aria-modal="true"
           aria-label="Fork Project Path"
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4"
         >
-          <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5 shadow-xl">
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="max-w-lg w-full glass-modal rounded-3xl p-6 sm:p-8 space-y-5 text-slate-900 dark:text-slate-100">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <p className="text-xs font-medium text-[#0E6B76]">
+                <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
                   Fork Path · Tailored for you
                 </p>
-                <h2 className="mt-1 text-xl font-semibold text-slate-900">
+                <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
                   {forkTarget.title}
                 </h2>
               </div>
@@ -661,7 +682,7 @@ export function DiscoverDeckView() {
                 type="button"
                 onClick={() => setForkTarget(null)}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-full glass-subcard text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -669,7 +690,7 @@ export function DiscoverDeckView() {
 
             <form onSubmit={handleConfirmFork} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-800 mb-1.5">
+                <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
                   Your skill level for this project
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -678,10 +699,10 @@ export function DiscoverDeckView() {
                       key={level}
                       type="button"
                       onClick={() => setForkSkill(level)}
-                      className={`py-2 px-3 rounded-xl border text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                      className={`py-2 px-3 rounded-xl border text-xs font-semibold capitalize transition-all cursor-pointer ${
                         forkSkill === level
-                          ? 'border-[#0E6B76] bg-teal-50 text-[#0E6B76]'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-[#0EA5E9] bg-sky-500/15 text-[#0E6B76] dark:text-sky-200'
+                          : 'border-slate-200/80 dark:border-white/12 bg-white/75 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-white/[0.08]'
                       }`}
                     >
                       {level}
@@ -693,7 +714,7 @@ export function DiscoverDeckView() {
               <div>
                 <label
                   htmlFor="fork-tools"
-                  className="block text-sm font-medium text-slate-800 mb-1.5"
+                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
                 >
                   Available tools &amp; budget
                 </label>
@@ -705,29 +726,29 @@ export function DiscoverDeckView() {
                   placeholder="e.g. Recycled cardboard, scissors, ₹200 / $5 budget"
                   value={forkTools}
                   onChange={(e) => setForkTools(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0E6B76]/25 focus:border-[#0E6B76]"
+                  className="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm"
                 />
-                <p className="mt-1.5 text-xs text-slate-500">
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                   Your forked steps are personalized privately and send +1 ripple to @{forkTarget.creator_handle}.
                 </p>
               </div>
 
               {forkError && (
-                <p className="text-xs font-medium text-rose-700">{forkError}</p>
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{forkError}</p>
               )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setForkTarget(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2 glass-pill-secondary text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={forking}
-                  className="px-5 py-2.5 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 glass-pill-primary text-xs flex items-center gap-2 cursor-pointer"
                 >
                   {forking ? (
                     <>

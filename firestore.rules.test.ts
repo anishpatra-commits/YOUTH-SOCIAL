@@ -26,6 +26,10 @@ const securityChecks = [
   { name: '16. KnowledgeNodes embedding vector bounded and typed', pattern: /data\.embedding_vector\[0\] is number/ },
   { name: '17. StudySession allows quiz and live_oral modes', pattern: /data\.mode in \['quiz', 'live_oral'\]/ },
   { name: '18. Achievement validates bounded, script-free proof_artifact_svg', pattern: /isStringBounded\(data\.proof_artifact_svg, 0, 8192\)/ },
+  { name: '19. Teen role blocked from editing safety_cases directly', pattern: /isDemoAdmin\(\)[\s\S]*incoming\(\)\.review_status in \['approved', 'rejected'\]/ },
+  { name: '20. Teen role blocked from editing projects.moderation_state directly', pattern: /isDemoAdmin\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['moderation_state', 'reviewed_at', 'updated_at'\]\)/ },
+  { name: '21. Co-Op Focus Room strictly enforces max 4 participants and enum statuses', pattern: /data\.max_capacity == 4[\s\S]*status_tag in \['Deep Work'/ },
+  { name: '22. Public verified_passports disables list enumeration and allows get by SHA-256 hash', pattern: /match \/verified_passports\/\{hashId\}[\s\S]*allow get: if isValidSha256\(hashId\);[\s\S]*allow list: if false;/ },
 ];
 
 for (const check of securityChecks) {
