@@ -1,0 +1,517 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidSha256(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidStringList(arr, minItems, maxItems) {
+      return arr is list
+        && arr.size() >= minItems
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 100));
+    }
+
+    // Entity Validators
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'display_handle', 'age_band', 'active_demo_role', 'consent_state', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['uid', 'display_handle', 'age_band', 'active_demo_role', 'consent_state', 'created_at', 'updated_at'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isStringBounded(data.display_handle, 1, 60)
+        && data.age_band in ['14-15', '16-17', 'parent_guardian']
+        && data.active_demo_role in ['teen', 'parent']
+        && data.consent_state in ['demo_verified', 'pending', 'verified']
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidParentLink(data) {
+      return data.keys().hasAll(['parent_id', 'teen_id', 'relationship_status', 'demo_mode', 'verified_at', 'created_at'])
+        && data.keys().hasOnly(['parent_id', 'teen_id', 'relationship_status', 'demo_mode', 'verified_at', 'created_at'])
+        && isValidId(data.parent_id)
+        && isValidId(data.teen_id)
+        && data.parent_id == request.auth.uid
+        && data.teen_id == request.auth.uid
+        && data.relationship_status in ['pending', 'verified', 'revoked']
+        && data.demo_mode is bool
+        && data.demo_mode == true
+        && data.verified_at is timestamp
+        && data.created_at is timestamp;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll([
+          'owner_id', 'subject', 'curriculum_topic', 'difficulty', 'material_hash',
+          'input_type', 'mode', 'concept_tags', 'missed_tags', 'score',
+          'mastery_state', 'recovery_completed', 'expires_at', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'subject', 'curriculum_topic', 'difficulty', 'material_hash',
+          'input_type', 'mode', 'concept_tags', 'missed_tags', 'score',
+          'mastery_state', 'recovery_completed', 'expires_at', 'created_at', 'updated_at'
+        ])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isStringBounded(data.subject, 1, 80)
+        && isStringBounded(data.curriculum_topic, 1, 140)
+        && data.difficulty in ['beginner', 'intermediate', 'advanced', 'exam_prep']
+        && isValidSha256(data.material_hash)
+        && data.input_type in ['notes', 'image', 'pdf']
+        && data.mode == 'quiz'
+        && isValidStringList(data.concept_tags, 1, 10)
+        && isValidStringList(data.missed_tags, 0, 10)
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.mastery_state in ['in_progress', 'needs_recovery', 'demonstrated']
+        && data.recovery_completed is bool
+        && data.expires_at is timestamp
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidStudyPost(data) {
+      return data.keys().hasAll([
+          'owner_id', 'session_id', 'author_handle', 'subject', 'title',
+          'reflection_text', 'concept_tags', 'safety_status', 'learning_effort_tier', 'created_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'session_id', 'author_handle', 'subject', 'title',
+          'reflection_text', 'concept_tags', 'safety_status', 'learning_effort_tier', 'created_at'
+        ])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isValidId(data.session_id)
+        && isStringBounded(data.author_handle, 1, 60)
+        && isStringBounded(data.subject, 1, 80)
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.reflection_text, 1, 1500)
+        && isValidStringList(data.concept_tags, 1, 10)
+        && data.safety_status == 'approved'
+        && data.learning_effort_tier is number && data.learning_effort_tier >= 0 && data.learning_effort_tier <= 3
+        && data.created_at is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll([
+          'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
+          'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
+          'cryptographic_hash', 'parent_note', 'issued_at', 'verified_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
+          'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
+          'cryptographic_hash', 'parent_note', 'issued_at', 'verified_at'
+        ])
+        && isValidId(data.owner_id)
+        && isValidId(data.parent_id)
+        && isValidId(data.session_id)
+        && isStringBounded(data.category, 1, 40)
+        && data.category in ['Learning', 'Creation', 'Practice', 'Improvement', 'Contribution', 'Resilience', 'Exploration']
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.subject, 1, 80)
+        && isValidStringList(data.concept_tags, 1, 10)
+        && data.verification_level in ['demonstrated', 'parent']
+        && data.quiz_score is number && data.quiz_score >= 0 && data.quiz_score <= 100
+        && data.recovery_used is bool
+        && isValidSha256(data.cryptographic_hash)
+        && isStringBounded(data.parent_note, 0, 300)
+        && data.issued_at is timestamp
+        && (data.verified_at == null || data.verified_at is timestamp);
+    }
+
+    function isValidSafetyCase(data) {
+      return data.keys().hasAll([
+          'owner_id', 'target_type', 'action_taken', 'flagged_reasons',
+          'max_risk_score', 'confidence', 'created_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'target_type', 'action_taken', 'flagged_reasons',
+          'max_risk_score', 'confidence', 'created_at'
+        ])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && data.target_type in ['study_post', 'study_material']
+        && data.action_taken in ['blocked_pii', 'held_bullying', 'held_safety', 'crisis_escalation']
+        && isValidStringList(data.flagged_reasons, 1, 10)
+        && data.max_risk_score is number && data.max_risk_score >= 0 && data.max_risk_score <= 1
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && data.created_at is timestamp;
+    }
+
+    function isValidDiscoverProject(data) {
+      return data.keys().hasAll([
+          'project_id', 'visibility', 'title', 'creator_handle', 'age_band',
+          'difficulty', 'category', 'summary', 'offline_minutes',
+          'ripple_count', 'reaction_counts', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'project_id', 'visibility', 'title', 'creator_handle', 'age_band',
+          'difficulty', 'category', 'summary', 'offline_minutes',
+          'ripple_count', 'reaction_counts', 'created_at', 'updated_at'
+        ])
+        && isValidId(data.project_id)
+        && data.visibility == 'catalog'
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.creator_handle, 1, 60)
+        && data.age_band in ['14-15', '16-17']
+        && data.difficulty in ['beginner', 'intermediate', 'advanced']
+        && isStringBounded(data.category, 1, 60)
+        && isStringBounded(data.summary, 1, 500)
+        && data.offline_minutes is number && data.offline_minutes >= 5 && data.offline_minutes <= 120
+        && data.ripple_count is number && data.ripple_count >= 0 && data.ripple_count <= 1000000
+        && data.reaction_counts is map
+        && data.reaction_counts.keys().hasAll(['learned', 'forked', 'can_help', 'inspired'])
+        && data.reaction_counts.keys().hasOnly(['learned', 'forked', 'can_help', 'inspired'])
+        && data.reaction_counts.learned is number && data.reaction_counts.learned >= 0
+        && data.reaction_counts.forked is number && data.reaction_counts.forked >= 0
+        && data.reaction_counts.can_help is number && data.reaction_counts.can_help >= 0
+        && data.reaction_counts.inspired is number && data.reaction_counts.inspired >= 0
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidDiscoverProgress(data) {
+      return data.keys().hasAll(['owner_id', 'date_key', 'viewed_project_ids', 'updated_at'])
+        && data.keys().hasOnly(['owner_id', 'date_key', 'viewed_project_ids', 'updated_at'])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isStringBounded(data.date_key, 10, 10)
+        && data.date_key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidStringList(data.viewed_project_ids, 0, 12)
+        && data.updated_at is timestamp;
+    }
+
+    function isValidDiscoverReaction(data) {
+      return data.keys().hasAll(['owner_id', 'project_id', 'reaction_type', 'created_at'])
+        && data.keys().hasOnly(['owner_id', 'project_id', 'reaction_type', 'created_at'])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isValidId(data.project_id)
+        && data.reaction_type in ['learned', 'forked', 'can_help', 'inspired']
+        && data.created_at is timestamp;
+    }
+
+    function isValidGoal(data) {
+      return data.keys().hasAll([
+          'owner_id', 'title', 'category', 'forked_from_project_id', 'forked_from_title',
+          'difficulty', 'tools_budget', 'coaching_note', 'milestones', 'status',
+          'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'title', 'category', 'forked_from_project_id', 'forked_from_title',
+          'difficulty', 'tools_budget', 'coaching_note', 'milestones', 'status',
+          'created_at', 'updated_at'
+        ])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.category, 1, 60)
+        && isValidId(data.forked_from_project_id)
+        && isStringBounded(data.forked_from_title, 1, 140)
+        && data.difficulty in ['beginner', 'intermediate', 'advanced']
+        && isStringBounded(data.tools_budget, 1, 200)
+        && isStringBounded(data.coaching_note, 1, 300)
+        && data.milestones is list
+        && data.milestones.size() >= 1 && data.milestones.size() <= 8
+        && data.milestones[0] is map
+        && data.milestones[0].keys().hasAll(['id', 'title', 'guidance', 'estimated_minutes', 'completed'])
+        && data.milestones[0].keys().hasOnly(['id', 'title', 'guidance', 'estimated_minutes', 'completed'])
+        && isStringBounded(data.milestones[0].id, 1, 40)
+        && isStringBounded(data.milestones[0].title, 1, 140)
+        && isStringBounded(data.milestones[0].guidance, 1, 350)
+        && data.milestones[0].estimated_minutes is number
+        && data.milestones[0].completed is bool
+        && data.status in ['active', 'completed']
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidKnowledgeNode(data) {
+      return data.keys().hasAll([
+          'owner_id', 'concept_label', 'domain', 'summary', 'embedding_vector',
+          'mastery_score', 'connected_node_ids', 'last_verified_at', 'created_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'concept_label', 'domain', 'summary', 'embedding_vector',
+          'mastery_score', 'connected_node_ids', 'last_verified_at', 'created_at'
+        ])
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isStringBounded(data.concept_label, 1, 100)
+        && isStringBounded(data.domain, 1, 80)
+        && isStringBounded(data.summary, 1, 400)
+        && data.embedding_vector is list
+        && data.embedding_vector.size() >= 1 && data.embedding_vector.size() <= 4096
+        && data.embedding_vector[0] is number
+        && data.mastery_score is number && data.mastery_score >= 0 && data.mastery_score <= 1
+        && isValidStringList(data.connected_node_ids, 0, 20)
+        && data.last_verified_at is timestamp
+        && data.created_at is timestamp;
+    }
+
+    // Health check doc for startup connectivity validation
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Users collection (no PII stored)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUser(incoming())
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['display_handle', 'age_band', 'active_demo_role', 'updated_at']);
+      allow delete: if false;
+    }
+
+    // Parent Links collection
+    match /parent_links/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId) && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
+      allow list: if isSignedIn() && existing().parent_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(linkId)
+        && linkId == request.auth.uid + '_family'
+        && isValidParentLink(incoming())
+        && incoming().relationship_status == 'verified'
+        && incoming().created_at == request.time
+        && incoming().verified_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Study Sessions collection
+    match /study_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidStudySession(incoming())
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && existing().owner_id == request.auth.uid
+        && existing().mastery_state != 'demonstrated'
+        && isValidStudySession(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().material_hash == existing().material_hash
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['missed_tags', 'score', 'mastery_state', 'recovery_completed', 'updated_at']);
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().owner_id == request.auth.uid;
+    }
+
+    // Study Posts collection (Safety-Shield gated)
+    match /study_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(postId)
+        && isValidStudyPost(incoming())
+        && incoming().created_at == request.time
+        && exists(/databases/$(database)/documents/study_sessions/$(incoming().session_id))
+        && get(/databases/$(database)/documents/study_sessions/$(incoming().session_id)).data.owner_id == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(postId) && existing().owner_id == request.auth.uid;
+    }
+
+    // Achievements collection (4-tier verification ladder, terminal parent lock)
+    match /achievements/{achId} {
+      allow get: if isSignedIn() && isValidId(achId) && (existing().owner_id == request.auth.uid || existing().parent_id == request.auth.uid);
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(achId)
+        && isValidAchievement(incoming())
+        && incoming().owner_id == request.auth.uid
+        && incoming().parent_id == request.auth.uid
+        && incoming().verification_level == 'demonstrated'
+        && incoming().verified_at == null
+        && incoming().issued_at == request.time
+        && exists(/databases/$(database)/documents/study_sessions/$(incoming().session_id))
+        && get(/databases/$(database)/documents/study_sessions/$(incoming().session_id)).data.owner_id == request.auth.uid
+        && get(/databases/$(database)/documents/study_sessions/$(incoming().session_id)).data.mastery_state == 'demonstrated';
+      allow update: if isSignedIn()
+        && isValidId(achId)
+        && existing().parent_id == request.auth.uid
+        && existing().verification_level == 'demonstrated'
+        && isValidAchievement(incoming())
+        && incoming().verification_level == 'parent'
+        && incoming().owner_id == existing().owner_id
+        && incoming().parent_id == existing().parent_id
+        && incoming().session_id == existing().session_id
+        && incoming().category == existing().category
+        && incoming().title == existing().title
+        && incoming().subject == existing().subject
+        && incoming().quiz_score == existing().quiz_score
+        && incoming().recovery_used == existing().recovery_used
+        && incoming().cryptographic_hash == existing().cryptographic_hash
+        && incoming().issued_at == existing().issued_at
+        && incoming().verified_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note'])
+        && exists(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family'))
+        && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.parent_id == request.auth.uid
+        && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified';
+      allow delete: if false;
+    }
+
+    // Safety Cases collection (Immutable audit trail)
+    match /safety_cases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(caseId)
+        && isValidSafetyCase(incoming())
+        && incoming().created_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Discover Projects catalog (Sprint 2A Possibility Deck)
+    match /discover_projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId);
+      allow list: if isSignedIn() && existing().visibility == 'catalog';
+      allow create: if isSignedIn()
+        && isValidId(projectId)
+        && projectId == incoming().project_id
+        && isValidDiscoverProject(incoming())
+        && incoming().ripple_count == 0
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(projectId)
+        && isValidDiscoverProject(incoming())
+        && incoming().project_id == existing().project_id
+        && incoming().visibility == existing().visibility
+        && incoming().title == existing().title
+        && incoming().creator_handle == existing().creator_handle
+        && incoming().age_band == existing().age_band
+        && incoming().difficulty == existing().difficulty
+        && incoming().category == existing().category
+        && incoming().summary == existing().summary
+        && incoming().offline_minutes == existing().offline_minutes
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && (
+          (incoming().ripple_count == existing().ripple_count + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ripple_count', 'reaction_counts', 'updated_at']))
+          || (incoming().ripple_count == existing().ripple_count
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reaction_counts', 'updated_at']))
+        );
+      allow delete: if false;
+    }
+
+    // Daily Discovery Progress (capped at 12 cards per day)
+    match /discover_progress/{progressId} {
+      allow get: if isSignedIn() && isValidId(progressId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(progressId)
+        && isValidDiscoverProgress(incoming())
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(progressId)
+        && existing().owner_id == request.auth.uid
+        && isValidDiscoverProgress(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().date_key == existing().date_key
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['viewed_project_ids', 'updated_at']);
+      allow delete: if false;
+    }
+
+    // Structured Reactions on Possibility Deck cards
+    match /discover_reactions/{reactionId} {
+      allow get: if isSignedIn() && isValidId(reactionId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(reactionId)
+        && isValidDiscoverReaction(incoming())
+        && incoming().created_at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Forked Goals collection
+    match /goals/{goalId} {
+      allow get: if isSignedIn() && isValidId(goalId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(goalId)
+        && isValidGoal(incoming())
+        && incoming().status == 'active'
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(goalId)
+        && existing().owner_id == request.auth.uid
+        && isValidGoal(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().forked_from_project_id == existing().forked_from_project_id
+        && incoming().forked_from_title == existing().forked_from_title
+        && incoming().title == existing().title
+        && incoming().category == existing().category
+        && incoming().difficulty == existing().difficulty
+        && incoming().tools_budget == existing().tools_budget
+        && incoming().coaching_note == existing().coaching_note
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['milestones', 'status', 'updated_at']);
+      allow delete: if isSignedIn() && isValidId(goalId) && existing().owner_id == request.auth.uid;
+    }
+
+    // Knowledge Constellation Nodes collection
+    match /knowledge_nodes/{nodeId} {
+      allow get: if isSignedIn() && isValidId(nodeId) && existing().owner_id == request.auth.uid;
+      allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(nodeId)
+        && isValidKnowledgeNode(incoming())
+        && incoming().created_at == request.time
+        && incoming().last_verified_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(nodeId)
+        && existing().owner_id == request.auth.uid
+        && isValidKnowledgeNode(incoming())
+        && incoming().owner_id == existing().owner_id
+        && incoming().created_at == existing().created_at
+        && incoming().diff(existing()).affectedKeys().hasOnly(['connected_node_ids', 'mastery_score', 'last_verified_at', 'summary', 'embedding_vector']);
+      allow delete: if isSignedIn() && isValidId(nodeId) && existing().owner_id == request.auth.uid;
+    }
+  }
+}

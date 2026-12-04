@@ -1,0 +1,6 @@
+{
+  "name": "ProofCraft",
+  "description": "A privacy-first social learning and study proof studio where teens demonstrate real understanding through grounded quizzes and parents verify milestones in one click.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

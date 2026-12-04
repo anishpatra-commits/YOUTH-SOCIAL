@@ -1,0 +1,276 @@
+import { useEffect, useState } from 'react';
+import { Award, CheckCircle2, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { useAuth } from '../context/AuthContext';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  approveAchievementByParent,
+  type AchievementRecord,
+  type SafetyCaseRecord,
+} from '../lib/studyStorage';
+
+export function ParentInboxView() {
+  const { user } = useAuth();
+  const [achievements, setAchievements] = useState<AchievementRecord[]>([]);
+  const [safetyCases, setSafetyCases] = useState<SafetyCaseRecord[]>([]);
+  const [notesById, setNotesById] = useState<Record<string, string>>({});
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const achQuery = query(
+      collection(db, 'achievements'),
+      where('owner_id', '==', user.uid)
+    );
+    const safetyQuery = query(
+      collection(db, 'safety_cases'),
+      where('owner_id', '==', user.uid)
+    );
+
+    const unsubAch = onSnapshot(
+      achQuery,
+      (snap) => {
+        const items = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementRecord, 'id'>) }))
+          .sort((a, b) => (b.issued_at?.toMillis() ?? 0) - (a.issued_at?.toMillis() ?? 0));
+        setAchievements(items);
+        setLoading(false);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'achievements')
+    );
+
+    const unsubSafety = onSnapshot(
+      safetyQuery,
+      (snap) => {
+        const items = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<SafetyCaseRecord, 'id'>) }))
+          .sort((a, b) => (b.created_at?.toMillis() ?? 0) - (a.created_at?.toMillis() ?? 0));
+        setSafetyCases(items);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'safety_cases')
+    );
+
+    return () => {
+      unsubAch();
+      unsubSafety();
+    };
+  }, [user]);
+
+  const pendingMilestones = achievements.filter(
+    (a) => a.verification_level === 'demonstrated'
+  );
+  const verifiedMilestones = achievements.filter(
+    (a) => a.verification_level === 'parent'
+  );
+
+  const handleApprove = async (achId: string) => {
+    setApprovingId(achId);
+    try {
+      await approveAchievementByParent({
+        achievementId: achId,
+        parentNote: notesById[achId] || 'Great focus and clear understanding!',
+      });
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Calm Parent Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs text-slate-500">Awaiting 1-Click Approval</p>
+          <p className="mt-1.5 text-2xl font-semibold text-[#0E6B76] tabular-nums">
+            {pendingMilestones.length}
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Demonstrated through grounded Study Proof
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs text-slate-500">Parent-Verified Total</p>
+          <p className="mt-1.5 text-2xl font-semibold text-amber-700 tabular-nums">
+            {verifiedMilestones.length}
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Locked into your teen’s milestone record
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs text-slate-500">Safety Shield Blocks</p>
+          <p className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">
+            {safetyCases.length}
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Automatic privacy and kindness holds
+          </p>
+        </div>
+      </div>
+
+      {/* Selective Verification Inbox */}
+      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">
+              Parent Verification Inbox
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Review high-value demonstrated milestones without reading raw study notes or micromanaging.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>DPDP &amp; COPPA Consent Active</span>
+          </span>
+        </div>
+
+        {loading ? (
+          <p className="py-8 text-sm text-slate-500">Loading verification inbox...</p>
+        ) : pendingMilestones.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-sm font-medium text-slate-700">
+              Your verification inbox is clear
+            </p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Switch to Teen View at the top to complete a Study Proof quiz. Passing mints a Demonstrated milestone here for 1-click approval.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 divide-y divide-slate-100">
+            {pendingMilestones.map((ach) => (
+              <div key={ach.id} className="py-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#0E6B76]">
+                        <Award className="w-3.5 h-3.5" />
+                        <span>AI-Demonstrated</span>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ach.subject}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">Score {ach.quiz_score}%</span>
+                      {ach.recovery_used && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-emerald-700 font-medium">
+                            Persisted through recovery pass
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {ach.title}
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      Demonstrated concepts: {ach.concept_tags.join(' · ')}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={approvingId === ach.id}
+                    onClick={() => handleApprove(ach.id)}
+                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {approvingId === ach.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Verifying...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Approve Milestone</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div>
+                  <input
+                    type="text"
+                    maxLength={280}
+                    placeholder="Optional encouraging note (e.g., Proud of how you stuck with photosynthesis!)"
+                    value={notesById[ach.id] ?? ''}
+                    onChange={(e) =>
+                      setNotesById((prev) => ({ ...prev, [ach.id]: e.target.value }))
+                    }
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/25 focus:border-amber-600"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Verified Milestones & Safety Transparency */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-white border border-slate-200 rounded-2xl p-6">
+          <h2 className="text-lg font-semibold text-slate-900 pb-3 border-b border-slate-100">
+            Recently Verified Milestones
+          </h2>
+          {verifiedMilestones.length === 0 ? (
+            <p className="py-6 text-xs text-slate-500">
+              No milestones verified yet.
+            </p>
+          ) : (
+            <div className="mt-3 divide-y divide-slate-100">
+              {verifiedMilestones.map((ach) => (
+                <div key={ach.id} className="py-3.5 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{ach.title}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {ach.subject} · Score {ach.quiz_score}%
+                    </p>
+                    {ach.parent_note && (
+                      <p className="text-xs text-amber-800 mt-1">“{ach.parent_note}”</p>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 shrink-0">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600" />
+                    <span>Verified</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white border border-slate-200 rounded-2xl p-6">
+          <h2 className="text-lg font-semibold text-slate-900 pb-3 border-b border-slate-100">
+            Safety Shield Transparency Log
+          </h2>
+          {safetyCases.length === 0 ? (
+            <p className="py-6 text-xs text-slate-500">
+              No privacy or safety holds triggered. Personal contact details, school names, and unkind language are blocked automatically before saving.
+            </p>
+          ) : (
+            <div className="mt-3 divide-y divide-slate-100">
+              {safetyCases.map((sc) => (
+                <div key={sc.id} className="py-3.5 flex items-start gap-3">
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">
+                      {sc.flagged_reasons.join(' · ')}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Action: {sc.action_taken.replace('_', ' ')} · Target: {sc.target_type.replace('_', ' ')}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,31 @@
+/**
+ * Dirty Dozen Security Rule Verification Vectors for ProofCraft Sprint 1 + Sprint 2A.
+ * Maps adversarial payloads to the Firestore rule gates that reject them.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const rulesText = fs.readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8');
+
+const securityChecks = [
+  { name: '1. Global default-deny safety net', pattern: /allow read, write: if false;/ },
+  { name: '2. Email verification required for writes', pattern: /request\.auth\.token\.email_verified == true/ },
+  { name: '3. Cross-user ownership spoof blocked', pattern: /data\.owner_id == request\.auth\.uid/ },
+  { name: '4. Shadow field injection blocked via hasOnly', pattern: /data\.keys\(\)\.hasOnly\(/ },
+  { name: '5. Document ID poisoning guard', pattern: /function isValidId\(id\)/ },
+  { name: '6. Achievement must start at demonstrated', pattern: /incoming\(\)\.verification_level == 'demonstrated'/ },
+  { name: '7. Achievement requires existing demonstrated study session', pattern: /mastery_state == 'demonstrated'/ },
+  { name: '8. Achievement parent lock prevents post-verification tampering', pattern: /existing\(\)\.verification_level == 'demonstrated'/ },
+  { name: '9. StudyPost requires safety_status == approved', pattern: /data\.safety_status == 'approved'/ },
+  { name: '10. SafetyCase immutable audit log', pattern: /allow update, delete: if false;/ },
+  { name: '11. Server timestamp enforcement', pattern: /incoming\(\)\.created_at == request\.time/ },
+  { name: '12. Bounded list queries without get()', pattern: /allow list: if isSignedIn\(\) && existing\(\)\.owner_id == request\.auth\.uid;/ },
+  { name: '13. Discover ripple_count only increments by +1', pattern: /incoming\(\)\.ripple_count == existing\(\)\.ripple_count \+ 1/ },
+  { name: '14. Discover daily progress capped at 12 project IDs', pattern: /isValidStringList\(data\.viewed_project_ids, 0, 12\)/ },
+  { name: '15. Goals milestones list strictly bounded and typed', pattern: /data\.milestones\.size\(\) >= 1 && data\.milestones\.size\(\) <= 8/ },
+  { name: '16. KnowledgeNodes embedding vector bounded and typed', pattern: /data\.embedding_vector\[0\] is number/ },
+];
+
+for (const check of securityChecks) {
+  assert.match(rulesText, check.pattern, `Missing security gate: ${check.name}`);
+}

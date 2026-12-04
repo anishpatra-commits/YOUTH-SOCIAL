@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Privacy-minimized user profile storing handle, age band, demo role switcher state, and consent state without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "display_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17", "parent_guardian"] },
+        "active_demo_role": { "type": "string", "enum": ["teen", "parent"] },
+        "consent_state": { "type": "string", "enum": ["demo_verified", "pending", "verified"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "display_handle", "age_band", "active_demo_role", "consent_state", "created_at", "updated_at"]
+    },
+    "ParentLink": {
+      "title": "ParentLink",
+      "description": "Verified parent-teen relationship link for 1-click milestone approvals.",
+      "type": "object",
+      "properties": {
+        "parent_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teen_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relationship_status": { "type": "string", "enum": ["pending", "verified", "revoked"] },
+        "demo_mode": { "type": "boolean" },
+        "verified_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parent_id", "teen_id", "relationship_status", "demo_mode", "verified_at", "created_at"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Structured Study Proof assessment metadata (no raw minor notes stored permanently; 30-day TTL metadata).",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "curriculum_topic": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "exam_prep"] },
+        "material_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "input_type": { "type": "string", "enum": ["notes", "image", "pdf"] },
+        "mode": { "type": "string", "enum": ["quiz"] },
+        "concept_tags": { "type": "array" },
+        "missed_tags": { "type": "array" },
+        "score": { "type": "number" },
+        "mastery_state": { "type": "string", "enum": ["in_progress", "needs_recovery", "demonstrated"] },
+        "recovery_completed": { "type": "boolean" },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "subject", "curriculum_topic", "difficulty", "material_hash", "input_type", "mode", "concept_tags", "missed_tags", "score", "mastery_state", "recovery_completed", "expires_at", "created_at", "updated_at"]
+    },
+    "StudyPost": {
+      "title": "StudyPost",
+      "description": "Saved or shared study reflection that has passed the Decisions API safety shield.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "session_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "author_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "reflection_text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "concept_tags": { "type": "array" },
+        "safety_status": { "type": "string", "enum": ["approved"] },
+        "learning_effort_tier": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "session_id", "author_handle", "subject", "title", "reflection_text", "concept_tags", "safety_status", "learning_effort_tier", "created_at"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Milestone badge issued when a teen demonstrates mastery and verified in 1 click by a linked parent.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parent_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "session_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["Learning", "Creation", "Practice", "Improvement", "Contribution", "Resilience", "Exploration"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "concept_tags": { "type": "array" },
+        "verification_level": { "type": "string", "enum": ["demonstrated", "parent"] },
+        "quiz_score": { "type": "number" },
+        "recovery_used": { "type": "boolean" },
+        "cryptographic_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "parent_note": { "type": "string", "maxLength": 300 },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "verified_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "parent_id", "session_id", "category", "title", "subject", "concept_tags", "verification_level", "quiz_score", "recovery_used", "cryptographic_hash", "parent_note", "issued_at"]
+    },
+    "SafetyCase": {
+      "title": "SafetyCase",
+      "description": "Immutable safety audit record created when a post or upload triggers the Decisions API Safety Shield.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "target_type": { "type": "string", "enum": ["study_post", "study_material"] },
+        "action_taken": { "type": "string", "enum": ["blocked_pii", "held_bullying", "held_safety", "crisis_escalation"] },
+        "flagged_reasons": { "type": "array" },
+        "max_risk_score": { "type": "number" },
+        "confidence": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "target_type", "action_taken", "flagged_reasons", "max_risk_score", "confidence", "created_at"]
+    },
+    "DiscoverProject": {
+      "title": "DiscoverProject",
+      "description": "Curated daily Possibility Deck project card with private creator ripple count and structured reactions.",
+      "type": "object",
+      "properties": {
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "creator_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "offline_minutes": { "type": "number" },
+        "ripple_count": { "type": "number" },
+        "reaction_counts": { "type": "object" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["project_id", "visibility", "title", "creator_handle", "age_band", "difficulty", "category", "summary", "offline_minutes", "ripple_count", "reaction_counts", "created_at", "updated_at"]
+    },
+    "DiscoverProgress": {
+      "title": "DiscoverProgress",
+      "description": "Bounded daily discovery view counter (max 12 per day) for anti-addiction stopping cues.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date_key": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "viewed_project_ids": { "type": "array" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "date_key", "viewed_project_ids", "updated_at"]
+    },
+    "DiscoverReaction": {
+      "title": "DiscoverReaction",
+      "description": "Structured action-first reaction recorded by a teen on a Possibility Deck card.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reaction_type": { "type": "string", "enum": ["learned", "forked", "can_help", "inspired"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "project_id", "reaction_type", "created_at"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Forked project path tailored to the teen's skill tier and available tools/budget.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "forked_from_project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "forked_from_title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "tools_budget": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "coaching_note": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "milestones": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "title", "category", "forked_from_project_id", "forked_from_title", "difficulty", "tools_budget", "coaching_note", "milestones", "status", "created_at", "updated_at"]
+    },
+    "KnowledgeNode": {
+      "title": "KnowledgeNode",
+      "description": "Verified concept node with Gemini Embedding 2 vector and semantic links powering My Constellation.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "concept_label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "domain": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "embedding_vector": { "type": "array" },
+        "mastery_score": { "type": "number" },
+        "connected_node_ids": { "type": "array" },
+        "last_verified_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "concept_label", "domain", "summary", "embedding_vector", "mastery_score", "connected_node_ids", "last_verified_at", "created_at"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile and role switcher preference." },
+    "/parent_links/{linkId}": { "schema": { "$ref": "#/entities/ParentLink" }, "description": "Parent-teen family verification links." },
+    "/study_sessions/{sessionId}": { "schema": { "$ref": "#/entities/StudySession" }, "description": "Study Proof quiz attempts and recovery pass states." },
+    "/study_posts/{postId}": { "schema": { "$ref": "#/entities/StudyPost" }, "description": "Saved/shared study proof posts cleared by Safety Shield." },
+    "/achievements/{achId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Demonstrated badges and 1-click Parent-Verified milestones." },
+    "/safety_cases/{caseId}": { "schema": { "$ref": "#/entities/SafetyCase" }, "description": "Immutable safety shield log entries." },
+    "/discover_projects/{projectId}": { "schema": { "$ref": "#/entities/DiscoverProject" }, "description": "Bounded Possibility Deck catalog cards with ripple counts." },
+    "/discover_progress/{progressId}": { "schema": { "$ref": "#/entities/DiscoverProgress" }, "description": "Daily viewed discovery tracker capped at 12 per day." },
+    "/discover_reactions/{reactionId}": { "schema": { "$ref": "#/entities/DiscoverReaction" }, "description": "Structured peer reactions on Possibility Deck projects." },
+    "/goals/{goalId}": { "schema": { "$ref": "#/entities/Goal" }, "description": "Teen forked project roadmaps tailored by Gemini 4 Hydrogen." },
+    "/knowledge_nodes/{nodeId}": { "schema": { "$ref": "#/entities/KnowledgeNode" }, "description": "Personal Knowledge Constellation nodes with Gemini Embedding 2 vectors." }
+  }
+}
