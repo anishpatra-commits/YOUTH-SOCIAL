@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import {
-  BADGES_STORAGE_DIR,
   connectLiveOralDefenseSession,
   embedMasteredConcepts,
   extractConceptsForOralDefense,
@@ -97,21 +96,6 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
-  });
-
-  app.get('/api/badges/:filename', (req, res) => {
-    const filename = req.params.filename;
-    if (!/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp)$/.test(filename)) {
-      res.status(400).json({ error: 'Invalid badge asset name.' });
-      return;
-    }
-    const resolvedPath = path.resolve(BADGES_STORAGE_DIR, filename);
-    if (!resolvedPath.startsWith(BADGES_STORAGE_DIR + path.sep) || !fs.existsSync(resolvedPath)) {
-      res.status(404).json({ error: 'Badge crest not found.' });
-      return;
-    }
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.sendFile(resolvedPath);
   });
 
   app.post('/api/study-proof/generate', async (req, res) => {

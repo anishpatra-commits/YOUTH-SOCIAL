@@ -9,6 +9,7 @@ import {
   type AchievementRecord,
   type SafetyCaseRecord,
 } from '../lib/studyStorage';
+import { ProofCrestSvg } from './ProofCrestSvg';
 
 export function ParentInboxView() {
   const { user, getIdToken } = useAuth();
@@ -72,7 +73,7 @@ export function ParentInboxView() {
     setApprovingId(ach.id);
     setCrestNotice(null);
     try {
-      let proofUrl = ach.proof_artifact_url ?? '';
+      let proofSvg = ach.proof_artifact_svg ?? '';
       let nextHash = ach.cryptographic_hash;
 
       try {
@@ -94,26 +95,26 @@ export function ParentInboxView() {
           }),
         });
         const badgeData = (await badgeResp.json()) as {
-          proof_artifact_url?: string;
+          proof_artifact_svg?: string;
           cryptographic_hash?: string;
           badge_error?: string;
         };
         if (badgeData.cryptographic_hash) {
           nextHash = badgeData.cryptographic_hash;
         }
-        if (badgeData.proof_artifact_url) {
-          proofUrl = badgeData.proof_artifact_url;
+        if (badgeData.proof_artifact_svg) {
+          proofSvg = badgeData.proof_artifact_svg;
         } else if (badgeData.badge_error) {
           setCrestNotice(badgeData.badge_error);
         }
       } catch {
-        setCrestNotice('Milestone approved; custom crest image generation was skipped.');
+        setCrestNotice('Milestone approved; custom crest generation was skipped.');
       }
 
       await approveAchievementByParent({
         achievementId: ach.id,
         parentNote: notesById[ach.id] || 'Great focus and clear understanding!',
-        proofArtifactUrl: proofUrl,
+        proofArtifactSvg: proofSvg,
         cryptographicHash: nextHash,
       });
     } finally {
@@ -143,14 +144,14 @@ export function ParentInboxView() {
         }),
       });
       const data = (await resp.json()) as {
-        proof_artifact_url?: string;
+        proof_artifact_svg?: string;
         cryptographic_hash?: string;
         badge_error?: string;
       };
-      if (data.proof_artifact_url && data.cryptographic_hash) {
+      if (data.proof_artifact_svg && data.cryptographic_hash) {
         await updateAchievementProofArtifact({
           achievementId: ach.id,
-          proofArtifactUrl: data.proof_artifact_url,
+          proofArtifactSvg: data.proof_artifact_svg,
           cryptographicHash: data.cryptographic_hash,
         });
       } else if (data.badge_error) {
@@ -237,17 +238,13 @@ export function ParentInboxView() {
               <div key={ach.id} className="py-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="flex items-start gap-4">
-                    {ach.proof_artifact_url ? (
-                      <img
-                        src={ach.proof_artifact_url}
-                        alt={`Proof crest for ${ach.title}`}
-                        className="w-16 h-16 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
-                        <Award className="w-7 h-7 text-sky-400" />
-                      </div>
-                    )}
+                    <ProofCrestSvg
+                      svgMarkup={ach.proof_artifact_svg}
+                      title={ach.title}
+                      isParentVerified={false}
+                      className="w-16 h-16 rounded-xl border border-slate-200 bg-[#0F172A] shrink-0 overflow-hidden"
+                      iconClassName="w-7 h-7"
+                    />
 
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -333,17 +330,13 @@ export function ParentInboxView() {
               {verifiedMilestones.map((ach) => (
                 <div key={ach.id} className="py-3.5 flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    {ach.proof_artifact_url ? (
-                      <img
-                        src={ach.proof_artifact_url}
-                        alt={`Verified crest for ${ach.title}`}
-                        className="w-12 h-12 rounded-xl border border-amber-200 object-cover shrink-0 bg-[#0F172A]"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-[#0F172A] border border-amber-500/40 flex items-center justify-center shrink-0">
-                        <Award className="w-5 h-5 text-amber-400" />
-                      </div>
-                    )}
+                    <ProofCrestSvg
+                      svgMarkup={ach.proof_artifact_svg}
+                      title={ach.title}
+                      isParentVerified={true}
+                      className="w-12 h-12 rounded-xl border border-amber-200 bg-[#0F172A] shrink-0 overflow-hidden"
+                      iconClassName="w-5 h-5"
+                    />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900">{ach.title}</p>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -355,7 +348,7 @@ export function ParentInboxView() {
                       {ach.parent_note && (
                         <p className="text-xs text-amber-800 mt-1">“{ach.parent_note}”</p>
                       )}
-                      {!ach.proof_artifact_url && (
+                      {!ach.proof_artifact_svg && (
                         <button
                           type="button"
                           disabled={mintingId === ach.id}

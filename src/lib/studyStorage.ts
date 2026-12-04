@@ -50,6 +50,7 @@ export interface AchievementRecord {
   quiz_score: number;
   recovery_used: boolean;
   cryptographic_hash: string;
+  proof_artifact_svg?: string;
   proof_artifact_url?: string;
   parent_note: string;
   issued_at?: Timestamp;
@@ -164,7 +165,7 @@ export async function issueDemonstratedAchievement(params: {
   quiz_score: number;
   recovery_used: boolean;
   cryptographic_hash: string;
-  proof_artifact_url?: string;
+  proof_artifact_svg?: string;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
   const sessId = sanitizeId(params.sessionId);
@@ -183,7 +184,8 @@ export async function issueDemonstratedAchievement(params: {
       quiz_score: Math.max(0, Math.min(100, Math.round(params.quiz_score))),
       recovery_used: params.recovery_used,
       cryptographic_hash: params.cryptographic_hash,
-      proof_artifact_url: (params.proof_artifact_url ?? '').trim().slice(0, 300),
+      proof_artifact_svg: (params.proof_artifact_svg ?? '').trim().slice(0, 8000),
+      proof_artifact_url: '',
       parent_note: '',
       issued_at: serverTimestamp(),
       verified_at: null,
@@ -196,7 +198,7 @@ export async function issueDemonstratedAchievement(params: {
 export async function approveAchievementByParent(params: {
   achievementId: string;
   parentNote?: string;
-  proofArtifactUrl?: string;
+  proofArtifactSvg?: string;
   cryptographicHash?: string;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
@@ -207,7 +209,8 @@ export async function approveAchievementByParent(params: {
       verification_level: 'parent',
       verified_at: serverTimestamp(),
       parent_note: (params.parentNote ?? 'Milestone verified by parent.').trim().slice(0, 300),
-      proof_artifact_url: (params.proofArtifactUrl ?? '').trim().slice(0, 300),
+      proof_artifact_svg: (params.proofArtifactSvg ?? '').trim().slice(0, 8000),
+      proof_artifact_url: '',
     };
     if (params.cryptographicHash && /^[a-f0-9]{64}$/.test(params.cryptographicHash)) {
       payload.cryptographic_hash = params.cryptographicHash;
@@ -220,7 +223,7 @@ export async function approveAchievementByParent(params: {
 
 export async function updateAchievementProofArtifact(params: {
   achievementId: string;
-  proofArtifactUrl: string;
+  proofArtifactSvg: string;
   cryptographicHash: string;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
@@ -228,7 +231,8 @@ export async function updateAchievementProofArtifact(params: {
 
   try {
     await updateDoc(doc(db, 'achievements', achId), {
-      proof_artifact_url: params.proofArtifactUrl.trim().slice(0, 300),
+      proof_artifact_svg: params.proofArtifactSvg.trim().slice(0, 8000),
+      proof_artifact_url: '',
       cryptographic_hash: params.cryptographicHash,
     });
   } catch (error) {

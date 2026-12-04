@@ -26,7 +26,7 @@ export interface OralDefenseCompletion {
   missed_tags: string[];
   constellationMessage: string | null;
   badgeNotice: string | null;
-  proof_artifact_url: string;
+  proof_artifact_svg: string;
   cryptographic_hash: string | null;
 }
 
@@ -257,14 +257,14 @@ export function LiveOralDefenseModal({
 
       let constellationMessage: string | null = null;
       let badgeNotice: string | null = null;
-      let proofArtifactUrl = '';
+      let proofArtifactSvg = '';
       let finalHash = gradeData.cryptographic_hash;
 
       if (gradeData.mastery_state === 'demonstrated' && gradeData.cryptographic_hash) {
         const achievementId = `ach_${sessionId}`;
         const achievementTitle = `Oral Defense: ${curriculumTopic}`;
 
-        // Mint bespoke Proof Artifact crest + SHA-256 milestone hash
+        // Mint bespoke SVG Proof Artifact crest + SHA-256 milestone hash
         try {
           const badgeResp = await fetch('/api/achievements/mint-badge', {
             method: 'POST',
@@ -283,20 +283,20 @@ export function LiveOralDefenseModal({
             }),
           });
           const badgeData = (await badgeResp.json()) as {
-            proof_artifact_url?: string;
+            proof_artifact_svg?: string;
             cryptographic_hash?: string;
             badge_error?: string;
           };
           if (badgeData.cryptographic_hash) {
             finalHash = badgeData.cryptographic_hash;
           }
-          if (badgeData.proof_artifact_url) {
-            proofArtifactUrl = badgeData.proof_artifact_url;
+          if (badgeData.proof_artifact_svg) {
+            proofArtifactSvg = badgeData.proof_artifact_svg;
           } else if (badgeData.badge_error) {
             badgeNotice = badgeData.badge_error;
           }
         } catch {
-          badgeNotice = 'Milestone verified; custom crest image generation was skipped.';
+          badgeNotice = 'Milestone verified; custom crest generation was skipped.';
         }
 
         await issueDemonstratedAchievement({
@@ -309,7 +309,7 @@ export function LiveOralDefenseModal({
           quiz_score: gradeData.score,
           recovery_used: false,
           cryptographic_hash: finalHash || gradeData.cryptographic_hash,
-          proof_artifact_url: proofArtifactUrl,
+          proof_artifact_svg: proofArtifactSvg,
         });
 
         // Embed mastered concepts into My Constellation
@@ -364,7 +364,7 @@ export function LiveOralDefenseModal({
         missed_tags: gradeData.missed_tags,
         constellationMessage,
         badgeNotice,
-        proof_artifact_url: proofArtifactUrl,
+        proof_artifact_svg: proofArtifactSvg,
         cryptographic_hash: finalHash,
       });
     } catch (err) {

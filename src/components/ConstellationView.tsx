@@ -26,6 +26,7 @@ import {
   updateAchievementProofArtifact,
   type AchievementRecord,
 } from '../lib/studyStorage';
+import { ProofCrestSvg } from './ProofCrestSvg';
 
 interface ConstellationViewProps {
   onGoToStudyProof: () => void;
@@ -298,14 +299,14 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
         }),
       });
       const data = (await resp.json()) as {
-        proof_artifact_url?: string;
+        proof_artifact_svg?: string;
         cryptographic_hash?: string;
         badge_error?: string;
       };
-      if (data.proof_artifact_url && data.cryptographic_hash) {
+      if (data.proof_artifact_svg && data.cryptographic_hash) {
         await updateAchievementProofArtifact({
           achievementId: ach.id,
-          proofArtifactUrl: data.proof_artifact_url,
+          proofArtifactSvg: data.proof_artifact_svg,
           cryptographicHash: data.cryptographic_hash,
         });
       } else if (data.badge_error) {
@@ -683,7 +684,7 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
               <div>
                 <p className="text-xs font-semibold text-[#0E6B76] flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Proof Artifacts · Nano Banana 2.1</span>
+                  <span>Proof Artifacts · Custom SVG Crests</span>
                 </p>
                 <h2 className="mt-1 text-lg font-semibold text-slate-900">
                   Verifiable Crest Collection
@@ -727,21 +728,13 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
                       key={ach.id}
                       className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-start gap-4"
                     >
-                      {ach.proof_artifact_url ? (
-                        <img
-                          src={ach.proof_artifact_url}
-                          alt={`Custom crest for ${ach.title}`}
-                          className="w-16 h-16 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
-                        />
-                      ) : (
-                        <div className="w-16 h-16 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
-                          <Award
-                            className={`w-7 h-7 ${
-                              isParent ? 'text-amber-400' : 'text-sky-400'
-                            }`}
-                          />
-                        </div>
-                      )}
+                      <ProofCrestSvg
+                        svgMarkup={ach.proof_artifact_svg}
+                        title={ach.title}
+                        isParentVerified={isParent}
+                        className="w-16 h-16 rounded-xl border border-slate-200 bg-[#0F172A] shrink-0 overflow-hidden"
+                        iconClassName="w-7 h-7"
+                      />
 
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center justify-between gap-2">
@@ -764,7 +757,7 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
                           SHA-256: {ach.cryptographic_hash}
                         </p>
 
-                        {!ach.proof_artifact_url && (
+                        {!ach.proof_artifact_svg && (
                           <button
                             type="button"
                             disabled={mintingAchId === ach.id}

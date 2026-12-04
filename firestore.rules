@@ -122,12 +122,12 @@ service cloud.firestore {
       return data.keys().hasAll([
           'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
           'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
-          'cryptographic_hash', 'proof_artifact_url', 'parent_note', 'issued_at', 'verified_at'
+          'cryptographic_hash', 'proof_artifact_svg', 'parent_note', 'issued_at', 'verified_at'
         ])
         && data.keys().hasOnly([
           'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
           'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
-          'cryptographic_hash', 'proof_artifact_url', 'parent_note', 'issued_at', 'verified_at'
+          'cryptographic_hash', 'proof_artifact_svg', 'proof_artifact_url', 'parent_note', 'issued_at', 'verified_at'
         ])
         && isValidId(data.owner_id)
         && isValidId(data.parent_id)
@@ -141,7 +141,9 @@ service cloud.firestore {
         && data.quiz_score is number && data.quiz_score >= 0 && data.quiz_score <= 100
         && data.recovery_used is bool
         && isValidSha256(data.cryptographic_hash)
-        && isStringBounded(data.proof_artifact_url, 0, 300)
+        && isStringBounded(data.proof_artifact_svg, 0, 8192)
+        && !data.proof_artifact_svg.matches('(?i).*(<script|<foreignobject|javascript:|on[a-z]+=).*')
+        && (!('proof_artifact_url' in data) || isStringBounded(data.proof_artifact_url, 0, 300))
         && isStringBounded(data.parent_note, 0, 300)
         && data.issued_at is timestamp
         && (data.verified_at == null || data.verified_at is timestamp);
@@ -387,7 +389,7 @@ service cloud.firestore {
             existing().verification_level == 'demonstrated'
             && incoming().verification_level == 'parent'
             && incoming().verified_at == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note', 'proof_artifact_url', 'cryptographic_hash'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note', 'proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
             && exists(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family'))
             && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.parent_id == request.auth.uid
             && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified'
@@ -396,7 +398,7 @@ service cloud.firestore {
             incoming().verification_level == existing().verification_level
             && incoming().verified_at == existing().verified_at
             && incoming().parent_note == existing().parent_note
-            && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_url', 'cryptographic_hash'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
           )
         );
       allow delete: if false;

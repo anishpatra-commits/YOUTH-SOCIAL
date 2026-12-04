@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { GoogleGenAI, Modality, Type } from '@google/genai';
 import type { LiveServerMessage } from '@google/genai';
 
@@ -1190,13 +1188,213 @@ export async function gradeOralDefense(params: {
   };
 }
 
-export const BADGES_STORAGE_DIR = path.resolve(process.cwd(), 'generated_badges');
+const ALLOWED_SVG_TAGS = new Map<string, string>([
+  ['defs', 'defs'],
+  ['lineargradient', 'linearGradient'],
+  ['radialgradient', 'radialGradient'],
+  ['stop', 'stop'],
+  ['g', 'g'],
+  ['circle', 'circle'],
+  ['ellipse', 'ellipse'],
+  ['rect', 'rect'],
+  ['polygon', 'polygon'],
+  ['polyline', 'polyline'],
+  ['path', 'path'],
+  ['line', 'line'],
+]);
+
+const SELF_CLOSING_SVG_TAGS = new Set([
+  'stop',
+  'circle',
+  'ellipse',
+  'rect',
+  'polygon',
+  'polyline',
+  'path',
+  'line',
+]);
+
+const CANONICAL_SVG_ATTRS = new Map<string, string>([
+  ['id', 'id'],
+  ['gradientunits', 'gradientUnits'],
+  ['spreadmethod', 'spreadMethod'],
+  ['cx', 'cx'],
+  ['cy', 'cy'],
+  ['fx', 'fx'],
+  ['fy', 'fy'],
+  ['r', 'r'],
+  ['rx', 'rx'],
+  ['ry', 'ry'],
+  ['x', 'x'],
+  ['y', 'y'],
+  ['x1', 'x1'],
+  ['y1', 'y1'],
+  ['x2', 'x2'],
+  ['y2', 'y2'],
+  ['width', 'width'],
+  ['height', 'height'],
+  ['d', 'd'],
+  ['points', 'points'],
+  ['fill', 'fill'],
+  ['stroke', 'stroke'],
+  ['stroke-width', 'stroke-width'],
+  ['stroke-linecap', 'stroke-linecap'],
+  ['stroke-linejoin', 'stroke-linejoin'],
+  ['stroke-dasharray', 'stroke-dasharray'],
+  ['opacity', 'opacity'],
+  ['fill-opacity', 'fill-opacity'],
+  ['stroke-opacity', 'stroke-opacity'],
+  ['offset', 'offset'],
+  ['stop-color', 'stop-color'],
+  ['stop-opacity', 'stop-opacity'],
+  ['transform', 'transform'],
+]);
+
+function isSafeSvgAttrValue(attrLower: string, rawValue: string): boolean {
+  const val = rawValue.trim();
+  if (!val || val.length > 1500) return false;
+  const lowerVal = val.toLowerCase();
+  if (
+    lowerVal.includes('javascript:') ||
+    lowerVal.includes('vbscript:') ||
+    lowerVal.includes('data:') ||
+    lowerVal.includes('http:') ||
+    lowerVal.includes('https:') ||
+    val.includes('<') ||
+    val.includes('>')
+  ) {
+    return false;
+  }
+
+  if (attrLower === 'id') {
+    return /^[a-zA-Z][a-zA-Z0-9_-]{0,40}$/.test(val);
+  }
+  if (attrLower === 'gradientunits') {
+    return val === 'userSpaceOnUse' || val === 'objectBoundingBox';
+  }
+  if (attrLower === 'spreadmethod') {
+    return val === 'pad' || val === 'reflect' || val === 'repeat';
+  }
+  if (attrLower === 'stroke-linecap') {
+    return val === 'butt' || val === 'round' || val === 'square';
+  }
+  if (attrLower === 'stroke-linejoin') {
+    return val === 'miter' || val === 'round' || val === 'bevel';
+  }
+  if (attrLower === 'd') {
+    return /^[a-zA-Z0-9.,+\-\s]+$/.test(val);
+  }
+  if (attrLower === 'points') {
+    return /^[0-9.,+\-\s]+$/.test(val);
+  }
+  if (attrLower === 'transform') {
+    return /^(?:(?:translate|rotate|scale|skewX|skewY)\([0-9.,+\-\s]+\)\s*)+$/.test(val);
+  }
+  if (attrLower === 'fill' || attrLower === 'stroke' || attrLower === 'stop-color') {
+    return (
+      val === 'none' ||
+      val === 'currentColor' ||
+      /^#[0-9a-fA-F]{3,8}$/.test(val) ||
+      /^[a-zA-Z]{3,20}$/.test(val) ||
+      /^rgba?\(\s*[0-9.,%\s]+\)$/.test(val) ||
+      /^url\(#[a-zA-Z][a-zA-Z0-9_-]{0,40}\)$/.test(val)
+    );
+  }
+  return /^[0-9.%+\-\s,]+$/.test(val);
+}
+
+function escapeXmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function sanitizeCrestSvg(rawSvg: string): string {
+  const withoutDangerousBlocks = rawSvg
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+    .replace(/<\?[\s\S]*?\?>/g, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<text\b[\s\S]*?<\/text>/gi, '');
+
+  const svgMatch = /<svg\b[^>]*>([\s\S]*?)<\/svg>/i.exec(withoutDangerousBlocks);
+  const innerRaw = svgMatch ? svgMatch[1] : withoutDangerousBlocks;
+
+  const outTokens: string[] = [];
+  const openStack: string[] = [];
+  const tagRegex = /<\s*(\/?)\s*([a-zA-Z0-9:_-]+)([^>]*?)(\/?)\s*>/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagRegex.exec(innerRaw)) !== null) {
+    const isClosing = match[1] === '/';
+    const rawTagLower = match[2].toLowerCase();
+    const rawAttrs = match[3] || '';
+    const isExplicitSelfClose = match[4] === '/';
+
+    const canonicalTag = ALLOWED_SVG_TAGS.get(rawTagLower);
+    if (!canonicalTag) continue;
+
+    if (isClosing) {
+      const idx = openStack.lastIndexOf(canonicalTag);
+      if (idx !== -1) {
+        while (openStack.length > idx) {
+          const popped = openStack.pop();
+          if (popped) outTokens.push(`</${popped}>`);
+        }
+      }
+      continue;
+    }
+
+    const attrParts: string[] = [];
+    const attrRegex = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let attrMatch: RegExpExecArray | null;
+    while ((attrMatch = attrRegex.exec(rawAttrs)) !== null) {
+      const attrLower = attrMatch[1].toLowerCase();
+      if (attrLower.startsWith('on')) continue;
+      const canonicalAttr = CANONICAL_SVG_ATTRS.get(attrLower);
+      if (!canonicalAttr) continue;
+      const attrVal = (attrMatch[2] ?? attrMatch[3] ?? '').trim();
+      if (!isSafeSvgAttrValue(attrLower, attrVal)) continue;
+      attrParts.push(`${canonicalAttr}="${escapeXmlAttr(attrVal)}"`);
+    }
+
+    const attrsStr = attrParts.length > 0 ? ` ${attrParts.join(' ')}` : '';
+    const shouldSelfClose = isExplicitSelfClose || SELF_CLOSING_SVG_TAGS.has(canonicalTag);
+
+    if (shouldSelfClose) {
+      outTokens.push(`<${canonicalTag}${attrsStr} />`);
+    } else {
+      openStack.push(canonicalTag);
+      outTokens.push(`<${canonicalTag}${attrsStr}>`);
+    }
+  }
+
+  while (openStack.length > 0) {
+    const popped = openStack.pop();
+    if (popped) outTokens.push(`</${popped}>`);
+  }
+
+  const body = outTokens.join('');
+  const primitiveCount = (body.match(/<(circle|ellipse|rect|polygon|polyline|path|line)\b/g) ?? []).length;
+  if (primitiveCount < 3) {
+    throw new Error('Generated SVG crest lacked geometric shapes.');
+  }
+
+  const sanitized = `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+  if (sanitized.length > 8000) {
+    throw new Error('Generated SVG crest exceeded compact size limit.');
+  }
+  return sanitized;
+}
 
 export interface MintProofArtifactResult {
-  proof_artifact_url: string;
+  proof_artifact_svg: string;
   cryptographic_hash: string;
   badge_error?: string;
-  requires_paid_key?: boolean;
 }
 
 export async function mintProofArtifactBadge(params: {
@@ -1225,89 +1423,59 @@ export async function mintProofArtifactBadge(params: {
   const cryptographic_hash = sha256Hex(milestoneCanonicalPayload);
 
   const isParentVerified = params.verification_level === 'parent';
-  const accentPalette = isParentVerified
-    ? 'warm gilded amber gold (#F59E0B) and celestial bronze trim'
-    : 'electric teal (#0EA5E9) and luminous cyan accents';
-
-  const crestPrompt = [
-    `Create a bespoke, museum-grade commemorative achievement crest emblem on a deep midnight slate (#0F172A) background.`,
-    `Subject area: ${params.subject}. Milestone title: "${params.title}".`,
-    `Key ideas to symbolize visually: ${params.concept_tags.slice(0, 4).join(', ')}.`,
-    `Style: refined geometric enamel pin / vector emblem crest, clean crisp edges, ${accentPalette}, balanced symmetrical medallion composition.`,
-    `Do NOT include any words, letters, watermarks, or gibberish text inside the artwork. Pure visual symbolism only.`,
-  ].join(' ');
+  const paletteSpec = isParentVerified
+    ? 'Deep Midnight Slate (#0F172A, #1E293B) shield/medallion background, Warm Amber Gold (#F59E0B, #FCD34D) primary ring and highlights, Soft Bronze (#D97706) secondary lines, and Electric Teal (#38BDF8) constellation stars.'
+    : 'Deep Midnight Slate (#0F172A, #1E293B) shield/medallion background, Electric Teal (#0EA5E9, #38BDF8) primary arcs and glow, Soft Sage (#10B981) accents, and crisp Ice White (#E0F2FE) constellation stars.';
 
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-nano-banana-2.1',
-      contents: {
-        parts: [{ text: crestPrompt }],
-      },
-      config: {
-        imageConfig: {
-          aspectRatio: '1:1',
-          imageSize: '1K',
+    const interaction = await ai.interactions.create({
+      model: 'gemini-4-hydrogen',
+      store: false,
+      system_instruction: [
+        'You are an emblem artist designing clean, museum-grade geometric SVG achievement crests for teen learners.',
+        'Generate pure geometric SVG markup with viewBox="0 0 200 200" and xmlns="http://www.w3.org/2000/svg".',
+        'Use ONLY these SVG elements: defs, linearGradient, radialGradient, stop, g, circle, ellipse, rect, polygon, polyline, path, line.',
+        'NEVER include <script>, <style>, <foreignObject>, <text>, <image>, event handlers (onclick/onload), or external URLs.',
+        'Keep the SVG compact (under 4500 characters) and crisp at both 56px and 160px sizes.',
+      ].join(' '),
+      input: JSON.stringify({
+        milestone_title: params.title,
+        subject: params.subject,
+        concept_tags: params.concept_tags.slice(0, 4),
+        verification_tier: params.verification_level,
+        palette: paletteSpec,
+        composition_requirements: [
+          'Outer circular or hexagonal crest medallion on #0F172A background with layered ring borders',
+          'Subtle orbital arc with 3-5 constellation star nodes connected by thin lines',
+          'Distinctive geometric centerpiece motif clearly symbolizing the subject/topic (e.g., botanical leaf/cell rings for biology, trajectory/vector arrows for physics, wave/circuit prism for tech, compass/book geometry for humanities)',
+        ],
+      }),
+      response_format: {
+        type: Type.OBJECT,
+        properties: {
+          motif_summary: { type: Type.STRING },
+          svg_markup: { type: Type.STRING },
         },
+        required: ['motif_summary', 'svg_markup'],
       },
     });
 
-    let imageBase64 = '';
-    let mimeType = 'image/png';
-    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
-      if (part.inlineData?.data) {
-        imageBase64 = part.inlineData.data;
-        mimeType = part.inlineData.mimeType ?? 'image/png';
-        break;
-      }
-    }
-
-    if (!imageBase64) {
-      return {
-        proof_artifact_url: '',
-        cryptographic_hash,
-        badge_error: 'Nano Banana 2.1 did not return an image asset.',
-      };
-    }
-
-    const ext = mimeType.includes('jpeg') || mimeType.includes('jpg')
-      ? 'jpg'
-      : mimeType.includes('webp')
-      ? 'webp'
-      : 'png';
-
-    fs.mkdirSync(BADGES_STORAGE_DIR, { recursive: true });
-    const safeAchId = params.achievement_id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-    const filename = `${safeAchId}_${params.verification_level}_${cryptographic_hash.slice(0, 10)}.${ext}`;
-    const resolvedPath = path.resolve(BADGES_STORAGE_DIR, filename);
-    if (!resolvedPath.startsWith(BADGES_STORAGE_DIR + path.sep)) {
-      throw new Error('Invalid badge path.');
-    }
-
-    fs.writeFileSync(resolvedPath, Buffer.from(imageBase64, 'base64'));
+    const parsed = parseJsonSafe<{ motif_summary: string; svg_markup: string }>(
+      extractInteractionText(interaction as never)
+    );
+    const sanitizedSvg = sanitizeCrestSvg(parsed.svg_markup || '');
 
     return {
-      proof_artifact_url: `/api/badges/${filename}`,
+      proof_artifact_svg: sanitizedSvg,
       cryptographic_hash,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const isQuotaOrPaidKey =
-      msg.includes('403') ||
-      msg.includes('429') ||
-      msg.includes('PERMISSION_DENIED') ||
-      msg.includes('RESOURCE_EXHAUSTED') ||
-      msg.toLowerCase().includes('billing') ||
-      msg.toLowerCase().includes('paid');
-
     return {
-      proof_artifact_url: '',
+      proof_artifact_svg: '',
       cryptographic_hash,
-      requires_paid_key: isQuotaOrPaidKey,
-      badge_error: isQuotaOrPaidKey
-        ? 'Custom crest artwork via Nano Banana 2.1 requires a billing-enabled API key in Settings > Secrets. Milestone verification hash was recorded.'
-        : `Could not generate Nano Banana 2.1 crest artwork (${msg}). Milestone verification hash was recorded.`,
+      badge_error: `Could not craft custom SVG crest right now (${msg}). Your SHA-256 verification hash was still recorded.`,
     };
   }
 }
-
 

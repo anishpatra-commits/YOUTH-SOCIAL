@@ -4,6 +4,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type { AchievementRecord, StudyPostRecord } from '../lib/studyStorage';
+import { ProofCrestSvg } from './ProofCrestSvg';
 
 export function TeenAchievementsPanel() {
   const { user } = useAuth();
@@ -129,21 +130,12 @@ export function TeenAchievementsPanel() {
                   className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-4">
-                    {ach.proof_artifact_url ? (
-                      <img
-                        src={ach.proof_artifact_url}
-                        alt={`Proof crest for ${ach.title}`}
-                        className="w-14 h-14 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
-                        <Award
-                          className={`w-6 h-6 ${
-                            isParentVerified ? 'text-amber-400' : 'text-sky-400'
-                          }`}
-                        />
-                      </div>
-                    )}
+                    <ProofCrestSvg
+                      svgMarkup={ach.proof_artifact_svg}
+                      title={ach.title}
+                      isParentVerified={isParentVerified}
+                      className="w-14 h-14 rounded-xl border border-slate-200 bg-[#0F172A] shrink-0 overflow-hidden"
+                    />
 
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">

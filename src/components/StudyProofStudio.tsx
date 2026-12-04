@@ -28,6 +28,7 @@ import {
 } from '../lib/studyStorage';
 import { syncMasteredKnowledgeNodes } from '../lib/sprint2Storage';
 import { LiveOralDefenseModal, type OralDefenseCompletion } from './LiveOralDefenseModal';
+import { ProofCrestSvg } from './ProofCrestSvg';
 
 interface QuizQuestion {
   id: string;
@@ -123,7 +124,7 @@ export function StudyProofStudio({
   const [recoveryUsed, setRecoveryUsed] = useState(false);
   const [achievementMinted, setAchievementMinted] = useState(false);
   const [constellationStatus, setConstellationStatus] = useState<string | null>(null);
-  const [quizBadgeUrl, setQuizBadgeUrl] = useState<string>('');
+  const [quizBadgeSvg, setQuizBadgeSvg] = useState<string>('');
   const [quizBadgeNotice, setQuizBadgeNotice] = useState<string | null>(null);
 
   // Live Oral Defense state
@@ -170,7 +171,7 @@ export function StudyProofStudio({
     setRecoveryUsed(false);
     setAchievementMinted(false);
     setConstellationStatus(null);
-    setQuizBadgeUrl('');
+    setQuizBadgeSvg('');
     setQuizBadgeNotice(null);
     setOralResult(null);
     setSafetyFeedback(null);
@@ -288,7 +289,7 @@ export function StudyProofStudio({
       if (result.mastery_state === 'demonstrated' && result.cryptographic_hash) {
         const achievementId = `ach_${assessment.assessment_id}`;
         const achievementTitle = `Mastered ${assessment.curriculum_topic}`;
-        let mintedBadgeUrl = '';
+        let mintedBadgeSvg = '';
         let finalHash = result.cryptographic_hash;
 
         try {
@@ -309,16 +310,16 @@ export function StudyProofStudio({
             }),
           });
           const badgeData = (await badgeResp.json()) as {
-            proof_artifact_url?: string;
+            proof_artifact_svg?: string;
             cryptographic_hash?: string;
             badge_error?: string;
           };
           if (badgeData.cryptographic_hash) {
             finalHash = badgeData.cryptographic_hash;
           }
-          if (badgeData.proof_artifact_url) {
-            mintedBadgeUrl = badgeData.proof_artifact_url;
-            setQuizBadgeUrl(mintedBadgeUrl);
+          if (badgeData.proof_artifact_svg) {
+            mintedBadgeSvg = badgeData.proof_artifact_svg;
+            setQuizBadgeSvg(mintedBadgeSvg);
           } else if (badgeData.badge_error) {
             setQuizBadgeNotice(badgeData.badge_error);
           }
@@ -336,7 +337,7 @@ export function StudyProofStudio({
           quiz_score: result.score,
           recovery_used: isRecoverySubmit || recoveryUsed,
           cryptographic_hash: finalHash,
-          proof_artifact_url: mintedBadgeUrl,
+          proof_artifact_svg: mintedBadgeSvg,
         });
         setAchievementMinted(true);
         setInRecoveryMode(false);
@@ -563,7 +564,7 @@ export function StudyProofStudio({
     setRecoveryUsed(false);
     setAchievementMinted(false);
     setConstellationStatus(null);
-    setQuizBadgeUrl('');
+    setQuizBadgeSvg('');
     setQuizBadgeNotice(null);
     setOralResult(null);
     setSafetyFeedback(null);
@@ -850,11 +851,11 @@ export function StudyProofStudio({
             {achievementMinted && gradeResult?.mastery_state === 'demonstrated' && (
               <div className="mt-6 p-5 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  {quizBadgeUrl ? (
-                    <img
-                      src={quizBadgeUrl}
-                      alt={`Proof crest for ${assessment.curriculum_topic}`}
-                      className="w-14 h-14 rounded-xl border border-teal-200 object-cover shrink-0 bg-[#0F172A]"
+                  {quizBadgeSvg ? (
+                    <ProofCrestSvg
+                      svgMarkup={quizBadgeSvg}
+                      title={assessment.curriculum_topic}
+                      className="w-14 h-14 rounded-xl border border-teal-200 bg-[#0F172A] shrink-0 overflow-hidden"
                     />
                   ) : (
                     <Award className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
@@ -1179,11 +1180,11 @@ export function StudyProofStudio({
           }`}
         >
           <div className="flex items-start gap-3.5">
-            {oralResult.proof_artifact_url ? (
-              <img
-                src={oralResult.proof_artifact_url}
-                alt="Oral defense Proof Artifact crest"
-                className="w-14 h-14 rounded-xl border border-teal-200 object-cover shrink-0 bg-[#0F172A]"
+            {oralResult.proof_artifact_svg ? (
+              <ProofCrestSvg
+                svgMarkup={oralResult.proof_artifact_svg}
+                title="Oral defense crest"
+                className="w-14 h-14 rounded-xl border border-teal-200 bg-[#0F172A] shrink-0 overflow-hidden"
               />
             ) : (
               <Sparkles className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
