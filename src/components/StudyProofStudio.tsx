@@ -8,9 +8,11 @@ import {
   HelpCircle,
   Image as ImageIcon,
   Loader2,
+  Mic,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import {
   type DifficultyTier,
 } from '../lib/studyStorage';
 import { syncMasteredKnowledgeNodes } from '../lib/sprint2Storage';
+import { LiveOralDefenseModal, type OralDefenseCompletion } from './LiveOralDefenseModal';
 
 interface QuizQuestion {
   id: string;
@@ -120,6 +123,21 @@ export function StudyProofStudio({
   const [recoveryUsed, setRecoveryUsed] = useState(false);
   const [achievementMinted, setAchievementMinted] = useState(false);
   const [constellationStatus, setConstellationStatus] = useState<string | null>(null);
+  const [quizBadgeUrl, setQuizBadgeUrl] = useState<string>('');
+  const [quizBadgeNotice, setQuizBadgeNotice] = useState<string | null>(null);
+
+  // Live Oral Defense state
+  const [startingOral, setStartingOral] = useState(false);
+  const [oralSessionConfig, setOralSessionConfig] = useState<{
+    sessionId: string;
+    subject: string;
+    curriculumTopic: string;
+    difficulty: DifficultyTier;
+    materialHash: string;
+    inputType: 'notes' | 'image' | 'pdf';
+    conceptTags: string[];
+  } | null>(null);
+  const [oralResult, setOralResult] = useState<OralDefenseCompletion | null>(null);
 
   // Safe Study Post reflection form
   const [postTitle, setPostTitle] = useState('');
@@ -152,6 +170,9 @@ export function StudyProofStudio({
     setRecoveryUsed(false);
     setAchievementMinted(false);
     setConstellationStatus(null);
+    setQuizBadgeUrl('');
+    setQuizBadgeNotice(null);
+    setOralResult(null);
     setSafetyFeedback(null);
     setPostSaved(false);
 
@@ -265,16 +286,57 @@ export function StudyProofStudio({
       });
 
       if (result.mastery_state === 'demonstrated' && result.cryptographic_hash) {
+        const achievementId = `ach_${assessment.assessment_id}`;
+        const achievementTitle = `Mastered ${assessment.curriculum_topic}`;
+        let mintedBadgeUrl = '';
+        let finalHash = result.cryptographic_hash;
+
+        try {
+          const badgeResp = await fetch('/api/achievements/mint-badge', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              achievement_id: achievementId,
+              title: achievementTitle,
+              subject: assessment.subject,
+              concept_tags: assessment.concept_tags,
+              verification_level: 'demonstrated',
+              quiz_score: result.score,
+              recovery_used: isRecoverySubmit || recoveryUsed,
+            }),
+          });
+          const badgeData = (await badgeResp.json()) as {
+            proof_artifact_url?: string;
+            cryptographic_hash?: string;
+            badge_error?: string;
+          };
+          if (badgeData.cryptographic_hash) {
+            finalHash = badgeData.cryptographic_hash;
+          }
+          if (badgeData.proof_artifact_url) {
+            mintedBadgeUrl = badgeData.proof_artifact_url;
+            setQuizBadgeUrl(mintedBadgeUrl);
+          } else if (badgeData.badge_error) {
+            setQuizBadgeNotice(badgeData.badge_error);
+          }
+        } catch {
+          setQuizBadgeNotice('Milestone verified; custom crest artwork was skipped.');
+        }
+
         await issueDemonstratedAchievement({
-          achievementId: `ach_${assessment.assessment_id}`,
+          achievementId,
           uid: user.uid,
           sessionId: assessment.assessment_id,
-          title: `Mastered ${assessment.curriculum_topic}`,
+          title: achievementTitle,
           subject: assessment.subject,
           concept_tags: assessment.concept_tags,
           quiz_score: result.score,
           recovery_used: isRecoverySubmit || recoveryUsed,
-          cryptographic_hash: result.cryptographic_hash,
+          cryptographic_hash: finalHash,
+          proof_artifact_url: mintedBadgeUrl,
         });
         setAchievementMinted(true);
         setInRecoveryMode(false);
@@ -402,6 +464,96 @@ export function StudyProofStudio({
     }
   };
 
+  const handleStartOralFromInput = async () => {
+    if (!user) return;
+    if (!subject.trim()) {
+      setGenerateError('Please enter a Subject before starting Live Oral Defense.');
+      return;
+    }
+    if (!notesText.trim() && !uploadedFile) {
+      setGenerateError('Paste study notes or attach a photo/PDF to seed your Live Oral Defense.');
+      return;
+    }
+
+    setGenerateError(null);
+    setOralResult(null);
+    setStartingOral(true);
+
+    try {
+      const token = await getIdToken();
+      const resp = await fetch('/api/study-proof/extract-concepts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          subject: subject.trim(),
+          difficulty,
+          notesText: notesText.trim(),
+          fileBase64: uploadedFile?.base64,
+          fileMimeType: uploadedFile?.mimeType,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        if (resp.status === 422 && data.safety) {
+          const s = data.safety as SafetyResponse;
+          if (s.action_taken !== 'approved') {
+            await logSafetyCase({
+              caseId: `case_${Date.now()}`,
+              uid: user.uid,
+              target_type: 'study_material',
+              action_taken: s.action_taken,
+              flagged_reasons: s.flagged_reasons,
+              max_risk_score: s.max_risk_score,
+              confidence: s.confidence,
+            });
+          }
+        }
+        throw new Error(data.error || 'Could not extract concepts for Oral Defense.');
+      }
+
+      const inputType: 'notes' | 'image' | 'pdf' = uploadedFile
+        ? uploadedFile.mimeType === 'application/pdf'
+          ? 'pdf'
+          : 'image'
+        : 'notes';
+
+      setOralSessionConfig({
+        sessionId: data.assessment_id,
+        subject: data.subject,
+        curriculumTopic: data.curriculum_topic,
+        difficulty: data.difficulty,
+        materialHash: data.source_material_hash,
+        inputType,
+        conceptTags: data.concept_tags,
+      });
+    } catch (err) {
+      setGenerateError(err instanceof Error ? err.message : 'Unable to start Oral Defense.');
+    } finally {
+      setStartingOral(false);
+    }
+  };
+
+  const handleStartOralFromAssessment = () => {
+    if (!assessment) return;
+    setOralResult(null);
+    setOralSessionConfig({
+      sessionId: `oral_${Date.now()}`,
+      subject: assessment.subject,
+      curriculumTopic: assessment.curriculum_topic,
+      difficulty: assessment.difficulty,
+      materialHash: assessment.source_material_hash,
+      inputType: uploadedFile
+        ? uploadedFile.mimeType === 'application/pdf'
+          ? 'pdf'
+          : 'image'
+        : 'notes',
+      conceptTags: assessment.concept_tags,
+    });
+  };
+
   const handleReset = () => {
     setAssessment(null);
     setGradeResult(null);
@@ -411,6 +563,9 @@ export function StudyProofStudio({
     setRecoveryUsed(false);
     setAchievementMinted(false);
     setConstellationStatus(null);
+    setQuizBadgeUrl('');
+    setQuizBadgeNotice(null);
+    setOralResult(null);
     setSafetyFeedback(null);
     setPostSaved(false);
     setPostReflection('');
@@ -572,23 +727,44 @@ export function StudyProofStudio({
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={generating}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                {generating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Building grounded quiz...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Generate Study Proof Quiz</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={generating || startingOral}
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  {generating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Building grounded quiz...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Generate Study Proof Quiz</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={generating || startingOral}
+                  onClick={() => void handleStartOralFromInput()}
+                  className="w-full sm:w-auto px-5 py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  {startingOral ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+                      <span>Preparing 90s Defense...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-4 h-4 text-sky-400" />
+                      <span>Defend It (90s Voice)</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           </div>
 
@@ -651,20 +827,38 @@ export function StudyProofStudio({
                   {assessment.curriculum_topic}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                New Study Material
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleStartOralFromAssessment}
+                  className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Mic className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Defend It (90s Voice)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  New Study Material
+                </button>
+              </div>
             </div>
 
             {/* Banner when demonstrated */}
             {achievementMinted && gradeResult?.mastery_state === 'demonstrated' && (
               <div className="mt-6 p-5 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <Award className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
+                  {quizBadgeUrl ? (
+                    <img
+                      src={quizBadgeUrl}
+                      alt={`Proof crest for ${assessment.curriculum_topic}`}
+                      className="w-14 h-14 rounded-xl border border-teal-200 object-cover shrink-0 bg-[#0F172A]"
+                    />
+                  ) : (
+                    <Award className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
+                  )}
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
                       Demonstrated Badge Earned · Score {gradeResult.score}%
@@ -677,6 +871,11 @@ export function StudyProofStudio({
                     {constellationStatus && (
                       <p className="text-xs font-medium text-[#0E6B76] mt-1">
                         {constellationStatus}
+                      </p>
+                    )}
+                    {quizBadgeNotice && (
+                      <p className="text-xs text-amber-800 mt-1">
+                        {quizBadgeNotice}
                       </p>
                     )}
                   </div>
@@ -812,6 +1011,15 @@ export function StudyProofStudio({
                 )}
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={grading}
+                    onClick={handleStartOralFromAssessment}
+                    className="px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Mic className="w-3.5 h-3.5 text-[#0E6B76]" />
+                    <span>Defend It (90s Voice)</span>
+                  </button>
                   <button
                     type="button"
                     disabled={grading}
@@ -959,6 +1167,87 @@ export function StudyProofStudio({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Oral Defense Outcome Card (when completed from input screen or quiz) */}
+      {oralResult && (
+        <div
+          className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            oralResult.mastery_state === 'demonstrated'
+              ? 'bg-teal-50/80 border-teal-200'
+              : 'bg-emerald-50/80 border-emerald-200'
+          }`}
+        >
+          <div className="flex items-start gap-3.5">
+            {oralResult.proof_artifact_url ? (
+              <img
+                src={oralResult.proof_artifact_url}
+                alt="Oral defense Proof Artifact crest"
+                className="w-14 h-14 rounded-xl border border-teal-200 object-cover shrink-0 bg-[#0F172A]"
+              />
+            ) : (
+              <Sparkles className="w-6 h-6 text-[#0E6B76] shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900">
+                {oralResult.mastery_state === 'demonstrated'
+                  ? `90s Oral Defense Demonstrated · Score ${oralResult.score}%`
+                  : `Oral Defense Needs One More Pass · Score ${oralResult.score}%`}
+              </p>
+              <p className="text-xs text-slate-700 leading-relaxed">
+                {oralResult.feedback}
+              </p>
+              {oralResult.missed_tags.length > 0 && (
+                <p className="text-xs text-slate-600">
+                  Revisit: {oralResult.missed_tags.join(' · ')}
+                </p>
+              )}
+              {oralResult.constellationMessage && (
+                <p className="text-xs font-medium text-[#0E6B76]">
+                  {oralResult.constellationMessage}
+                </p>
+              )}
+              {oralResult.badgeNotice && (
+                <p className="text-xs text-amber-800">{oralResult.badgeNotice}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onOpenConstellation && oralResult.mastery_state === 'demonstrated' && (
+              <button
+                type="button"
+                onClick={onOpenConstellation}
+                className="px-3.5 py-2 rounded-xl bg-[#0E6B76] hover:bg-[#0B5660] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                Open My Constellation
+              </button>
+            )}
+            {oralResult.cryptographic_hash && (
+              <span className="font-mono text-xs text-teal-800">
+                Hash {oralResult.cryptographic_hash.slice(0, 10)}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Live Oral Defense Modal */}
+      {oralSessionConfig && (
+        <LiveOralDefenseModal
+          sessionId={oralSessionConfig.sessionId}
+          subject={oralSessionConfig.subject}
+          curriculumTopic={oralSessionConfig.curriculumTopic}
+          difficulty={oralSessionConfig.difficulty}
+          materialHash={oralSessionConfig.materialHash}
+          inputType={oralSessionConfig.inputType}
+          conceptTags={oralSessionConfig.conceptTags}
+          onClose={() => setOralSessionConfig(null)}
+          onDefenseCompleted={(res) => {
+            setOralSessionConfig(null);
+            setOralResult(res);
+          }}
+        />
       )}
     </div>
   );

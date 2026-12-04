@@ -128,31 +128,52 @@ export function TeenAchievementsPanel() {
                   key={ach.id}
                   className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-800">{ach.subject}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{ach.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">Score {ach.quiz_score}%</span>
-                      {ach.recovery_used && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>Completed recovery pass</span>
-                        </>
+                  <div className="flex items-start gap-4">
+                    {ach.proof_artifact_url ? (
+                      <img
+                        src={ach.proof_artifact_url}
+                        alt={`Proof crest for ${ach.title}`}
+                        className="w-14 h-14 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
+                        <Award
+                          className={`w-6 h-6 ${
+                            isParentVerified ? 'text-amber-400' : 'text-sky-400'
+                          }`}
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        <span className="font-medium text-slate-800">{ach.subject}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{ach.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">Score {ach.quiz_score}%</span>
+                        {ach.recovery_used && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>Completed recovery pass</span>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="text-base font-semibold text-slate-900">
+                        {ach.title}
+                      </h3>
+                      <p className="text-xs text-slate-600">
+                        Concepts: {ach.concept_tags.join(' · ')}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-400">
+                        Hash {ach.cryptographic_hash.slice(0, 16)}
+                      </p>
+                      {ach.parent_note && (
+                        <p className="text-xs text-amber-800 pt-1">
+                          Parent note: “{ach.parent_note}”
+                        </p>
                       )}
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {ach.title}
-                    </h3>
-                    <p className="text-xs text-slate-600">
-                      Concepts: {ach.concept_tags.join(' · ')}
-                    </p>
-                    {ach.parent_note && (
-                      <p className="text-xs text-amber-800 pt-1">
-                        Parent note: “{ach.parent_note}”
-                      </p>
-                    )}
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">

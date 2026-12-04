@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Award, CheckCircle2, Loader2, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   approveAchievementByParent,
+  updateAchievementProofArtifact,
   type AchievementRecord,
   type SafetyCaseRecord,
 } from '../lib/studyStorage';
 
 export function ParentInboxView() {
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
   const [achievements, setAchievements] = useState<AchievementRecord[]>([]);
   const [safetyCases, setSafetyCases] = useState<SafetyCaseRecord[]>([]);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [mintingId, setMintingId] = useState<string | null>(null);
+  const [crestNotice, setCrestNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -65,15 +68,96 @@ export function ParentInboxView() {
     (a) => a.verification_level === 'parent'
   );
 
-  const handleApprove = async (achId: string) => {
-    setApprovingId(achId);
+  const handleApprove = async (ach: AchievementRecord) => {
+    setApprovingId(ach.id);
+    setCrestNotice(null);
     try {
+      let proofUrl = ach.proof_artifact_url ?? '';
+      let nextHash = ach.cryptographic_hash;
+
+      try {
+        const token = await getIdToken();
+        const badgeResp = await fetch('/api/achievements/mint-badge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            achievement_id: ach.id,
+            title: ach.title,
+            subject: ach.subject,
+            concept_tags: ach.concept_tags,
+            verification_level: 'parent',
+            quiz_score: ach.quiz_score,
+            recovery_used: ach.recovery_used,
+          }),
+        });
+        const badgeData = (await badgeResp.json()) as {
+          proof_artifact_url?: string;
+          cryptographic_hash?: string;
+          badge_error?: string;
+        };
+        if (badgeData.cryptographic_hash) {
+          nextHash = badgeData.cryptographic_hash;
+        }
+        if (badgeData.proof_artifact_url) {
+          proofUrl = badgeData.proof_artifact_url;
+        } else if (badgeData.badge_error) {
+          setCrestNotice(badgeData.badge_error);
+        }
+      } catch {
+        setCrestNotice('Milestone approved; custom crest image generation was skipped.');
+      }
+
       await approveAchievementByParent({
-        achievementId: achId,
-        parentNote: notesById[achId] || 'Great focus and clear understanding!',
+        achievementId: ach.id,
+        parentNote: notesById[ach.id] || 'Great focus and clear understanding!',
+        proofArtifactUrl: proofUrl,
+        cryptographicHash: nextHash,
       });
     } finally {
       setApprovingId(null);
+    }
+  };
+
+  const handleMintExisting = async (ach: AchievementRecord) => {
+    setMintingId(ach.id);
+    setCrestNotice(null);
+    try {
+      const token = await getIdToken();
+      const resp = await fetch('/api/achievements/mint-badge', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          achievement_id: ach.id,
+          title: ach.title,
+          subject: ach.subject,
+          concept_tags: ach.concept_tags,
+          verification_level: ach.verification_level,
+          quiz_score: ach.quiz_score,
+          recovery_used: ach.recovery_used,
+        }),
+      });
+      const data = (await resp.json()) as {
+        proof_artifact_url?: string;
+        cryptographic_hash?: string;
+        badge_error?: string;
+      };
+      if (data.proof_artifact_url && data.cryptographic_hash) {
+        await updateAchievementProofArtifact({
+          achievementId: ach.id,
+          proofArtifactUrl: data.proof_artifact_url,
+          cryptographicHash: data.cryptographic_hash,
+        });
+      } else if (data.badge_error) {
+        setCrestNotice(data.badge_error);
+      }
+    } finally {
+      setMintingId(null);
     }
   };
 
@@ -112,6 +196,12 @@ export function ParentInboxView() {
         </div>
       </div>
 
+      {crestNotice && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          {crestNotice}
+        </div>
+      )}
+
       {/* Selective Verification Inbox */}
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100">
@@ -138,7 +228,7 @@ export function ParentInboxView() {
               Your verification inbox is clear
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Switch to Teen View at the top to complete a Study Proof quiz. Passing mints a Demonstrated milestone here for 1-click approval.
+              Switch to Teen View at the top to complete a Study Proof quiz or 90s Oral Defense. Passing mints a Demonstrated milestone here for 1-click approval.
             </p>
           </div>
         ) : (
@@ -146,43 +236,60 @@ export function ParentInboxView() {
             {pendingMilestones.map((ach) => (
               <div key={ach.id} className="py-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#0E6B76]">
-                        <Award className="w-3.5 h-3.5" />
-                        <span>AI-Demonstrated</span>
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{ach.subject}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">Score {ach.quiz_score}%</span>
-                      {ach.recovery_used && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-emerald-700 font-medium">
-                            Persisted through recovery pass
-                          </span>
-                        </>
-                      )}
+                  <div className="flex items-start gap-4">
+                    {ach.proof_artifact_url ? (
+                      <img
+                        src={ach.proof_artifact_url}
+                        alt={`Proof crest for ${ach.title}`}
+                        className="w-16 h-16 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
+                        <Award className="w-7 h-7 text-sky-400" />
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#0E6B76]">
+                          <Award className="w-3.5 h-3.5" />
+                          <span>AI-Demonstrated</span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{ach.subject}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">Score {ach.quiz_score}%</span>
+                        {ach.recovery_used && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-700 font-medium">
+                              Persisted through recovery pass
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        {ach.title}
+                      </h2>
+                      <p className="text-xs text-slate-600">
+                        Demonstrated concepts: {ach.concept_tags.join(' · ')}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-400">
+                        Hash {ach.cryptographic_hash.slice(0, 16)}
+                      </p>
                     </div>
-                    <h2 className="text-lg font-semibold text-slate-900">
-                      {ach.title}
-                    </h2>
-                    <p className="text-xs text-slate-600">
-                      Demonstrated concepts: {ach.concept_tags.join(' · ')}
-                    </p>
                   </div>
 
                   <button
                     type="button"
                     disabled={approvingId === ach.id}
-                    onClick={() => handleApprove(ach.id)}
+                    onClick={() => handleApprove(ach)}
                     className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {approvingId === ach.id ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Verifying...</span>
+                        <span>Verifying &amp; Minting...</span>
                       </>
                     ) : (
                       <>
@@ -225,14 +332,41 @@ export function ParentInboxView() {
             <div className="mt-3 divide-y divide-slate-100">
               {verifiedMilestones.map((ach) => (
                 <div key={ach.id} className="py-3.5 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{ach.title}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {ach.subject} · Score {ach.quiz_score}%
-                    </p>
-                    {ach.parent_note && (
-                      <p className="text-xs text-amber-800 mt-1">“{ach.parent_note}”</p>
+                  <div className="flex items-start gap-3 min-w-0">
+                    {ach.proof_artifact_url ? (
+                      <img
+                        src={ach.proof_artifact_url}
+                        alt={`Verified crest for ${ach.title}`}
+                        className="w-12 h-12 rounded-xl border border-amber-200 object-cover shrink-0 bg-[#0F172A]"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-[#0F172A] border border-amber-500/40 flex items-center justify-center shrink-0">
+                        <Award className="w-5 h-5 text-amber-400" />
+                      </div>
                     )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900">{ach.title}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {ach.subject} · Score {ach.quiz_score}%
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-400 truncate">
+                        Hash {ach.cryptographic_hash.slice(0, 16)}
+                      </p>
+                      {ach.parent_note && (
+                        <p className="text-xs text-amber-800 mt-1">“{ach.parent_note}”</p>
+                      )}
+                      {!ach.proof_artifact_url && (
+                        <button
+                          type="button"
+                          disabled={mintingId === ach.id}
+                          onClick={() => void handleMintExisting(ach)}
+                          className="mt-1.5 text-[11px] font-medium text-[#0E6B76] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>{mintingId === ach.id ? 'Minting crest...' : 'Mint Custom Crest'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 shrink-0">
                     <CheckCircle2 className="w-4 h-4 text-amber-600" />

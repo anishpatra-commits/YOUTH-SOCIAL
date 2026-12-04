@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
-import { GoogleGenAI, Type } from '@google/genai';
+import fs from 'node:fs';
+import path from 'node:path';
+import { GoogleGenAI, Modality, Type } from '@google/genai';
+import type { LiveServerMessage } from '@google/genai';
 
 export interface QuizQuestion {
   id: string;
@@ -835,4 +838,476 @@ export async function embedMasteredConcepts(params: {
 
   return results;
 }
+
+export interface ExtractedOralConcepts {
+  assessment_id: string;
+  source_material_hash: string;
+  subject: string;
+  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'exam_prep';
+  curriculum_topic: string;
+  concept_tags: string[];
+}
+
+export async function extractConceptsForOralDefense(params: {
+  subject: string;
+  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'exam_prep';
+  notesText?: string;
+  fileBase64?: string;
+  fileMimeType?: string;
+}): Promise<ExtractedOralConcepts> {
+  const ai = getInteractionsClient();
+  const sourcePayload = `${params.subject}|oral|${params.notesText ?? ''}|${
+    params.fileBase64 ? params.fileBase64.slice(0, 4096) : ''
+  }`;
+  const source_material_hash = sha256Hex(sourcePayload);
+  const assessment_id = `oral_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+  const inputBlocks: Array<
+    | { type: 'text'; text: string }
+    | { type: 'image'; data: string; mime_type: string }
+    | { type: 'document'; data: string; mime_type: string }
+  > = [
+    {
+      type: 'text',
+      text: [
+        `Subject: ${params.subject}`,
+        `Task: Extract a short topic title and 3 to 5 concise atomic concept tags strictly from the student's study material below so they can do a 90-second "Teach-It-Back" oral defense.`,
+        params.notesText ? `\nStudent Study Notes:\n${params.notesText}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    },
+  ];
+
+  if (params.fileBase64 && params.fileMimeType) {
+    if (params.fileMimeType === 'application/pdf') {
+      inputBlocks.push({
+        type: 'document',
+        data: params.fileBase64,
+        mime_type: 'application/pdf',
+      });
+    } else if (params.fileMimeType.startsWith('image/')) {
+      inputBlocks.push({
+        type: 'image',
+        data: params.fileBase64,
+        mime_type: params.fileMimeType,
+      });
+    }
+  }
+
+  const interaction = await ai.interactions.create({
+    model: 'gemini-4-hydrogen',
+    store: false,
+    system_instruction:
+      'Extract only grounded topic titles and 3-5 atomic concept tags from the supplied student study material. Return strict JSON.',
+    input: inputBlocks,
+    response_format: {
+      type: Type.OBJECT,
+      properties: {
+        curriculum_topic: { type: Type.STRING },
+        concept_tags: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+        },
+      },
+      required: ['curriculum_topic', 'concept_tags'],
+    },
+  });
+
+  const parsed = parseJsonSafe<{ curriculum_topic: string; concept_tags: string[] }>(
+    extractInteractionText(interaction as never)
+  );
+
+  const tags = (parsed.concept_tags ?? [params.subject])
+    .map((t) => String(t).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 6);
+
+  return {
+    assessment_id,
+    source_material_hash,
+    subject: params.subject,
+    difficulty: params.difficulty,
+    curriculum_topic: (parsed.curriculum_topic || params.subject).slice(0, 140),
+    concept_tags: tags.length > 0 ? tags : [params.subject],
+  };
+}
+
+export async function connectLiveOralDefenseSession(params: {
+  subject: string;
+  curriculum_topic: string;
+  concept_tags: string[];
+  onAudioChunk: (base64Pcm24k: string) => void;
+  onInputTranscript: (text: string) => void;
+  onOutputTranscript: (text: string) => void;
+  onInterrupted: () => void;
+  onTurnComplete: () => void;
+  onError: (message: string) => void;
+  onClose: () => void;
+}) {
+  const ai = getInteractionsClient();
+  const conceptList = params.concept_tags.slice(0, 6).join(', ');
+  const systemInstruction = [
+    `You are a curious, encouraging study peer helping a high school student (age 14-17) run a 90-second "Teach-It-Back" oral defense.`,
+    `Subject: ${params.subject}. Topic: ${params.curriculum_topic}.`,
+    `Seed concepts from their notes: ${conceptList}.`,
+    `Behavior rules:`,
+    `1. Greet the teen briefly in 1 friendly sentence and ask a short "why?" or "how does that work in real life?" question about one of the seed concepts.`,
+    `2. Ask 2 to 3 short follow-up "why?" and real-world application questions across the 90-second session, one question at a time.`,
+    `3. Keep every reply short (1 to 2 conversational sentences max) so the teen has time to explain.`,
+    `4. Never lecture, scold, or judge harshly. Celebrate clear explanations warmly and gently nudge if something is missing.`,
+  ].join('\n');
+
+  const connectWithModel = async (modelName: string) => {
+    return ai.live.connect({
+      model: modelName,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Zephyr' } },
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        systemInstruction,
+      },
+      callbacks: {
+        onmessage: (message: LiveServerMessage) => {
+          const content = message.serverContent;
+          if (content?.inputTranscription?.text) {
+            params.onInputTranscript(content.inputTranscription.text);
+          }
+          if (content?.outputTranscription?.text) {
+            params.onOutputTranscript(content.outputTranscription.text);
+          }
+          for (const part of content?.modelTurn?.parts ?? []) {
+            if (part.inlineData?.data) {
+              params.onAudioChunk(part.inlineData.data);
+            }
+          }
+          if (content?.interrupted) {
+            params.onInterrupted();
+          }
+          if (content?.turnComplete) {
+            params.onTurnComplete();
+          }
+        },
+        onerror: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Live audio session error.';
+          params.onError(msg);
+        },
+        onclose: () => {
+          params.onClose();
+        },
+      },
+    });
+  };
+
+  let usedModel = 'gemini-4-live';
+  let session;
+  try {
+    session = await connectWithModel(usedModel);
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    const isNotFound =
+      errMsg.includes('404') ||
+      errMsg.toLowerCase().includes('not found') ||
+      errMsg.toLowerCase().includes('unsupported');
+    if (!isNotFound) {
+      throw err;
+    }
+    usedModel = 'gemini-3.8-live';
+    session = await connectWithModel(usedModel);
+  }
+
+  // Trigger initial peer greeting & first "why?" question
+  session.sendRealtimeInput({
+    text: `Hi! Let's start the 90-second Teach-It-Back defense on "${params.curriculum_topic}". Say hello in one short friendly sentence and ask me your first "why?" question about ${params.concept_tags[0] || params.curriculum_topic}.`,
+  });
+
+  return { session, usedModel };
+}
+
+export interface OralDefenseGradeResult {
+  score: number;
+  mastery_state: 'needs_recovery' | 'demonstrated';
+  mastered_tags: Array<{ label: string; summary: string }>;
+  missed_tags: string[];
+  feedback: string;
+  clarity_confidence: number;
+  cryptographic_hash: string | null;
+}
+
+export async function gradeOralDefense(params: {
+  uid: string;
+  session_id: string;
+  subject: string;
+  curriculum_topic: string;
+  concept_tags: string[];
+  transcript_turns: Array<{ speaker: 'student' | 'peer'; text: string }>;
+}): Promise<OralDefenseGradeResult> {
+  const studentStatements = params.transcript_turns
+    .filter((t) => t.speaker === 'student' && t.text.trim().length > 0)
+    .map((t) => t.text.trim());
+
+  if (studentStatements.length === 0 || studentStatements.join(' ').length < 15) {
+    return {
+      score: 30,
+      mastery_state: 'needs_recovery',
+      mastered_tags: [],
+      missed_tags: params.concept_tags.slice(0, 3),
+      feedback:
+        'We did not capture enough of your explanation yet. Try one more 90-second defense (or type a brief answer below) so we can verify your understanding.',
+      clarity_confidence: 0.95,
+      cryptographic_hash: null,
+    };
+  }
+
+  const decisionsAi = getDecisionsClient();
+  const payloadText = JSON.stringify({
+    subject: params.subject,
+    topic: params.curriculum_topic,
+    target_concept_tags: params.concept_tags,
+    transcript: params.transcript_turns,
+  });
+
+  const decision = await decisionsAi.decisions.create({
+    model: 'gemini-decision-1',
+    input: [{ type: 'text', text: payloadText }],
+    questions: {
+      clarity_demonstrated: {
+        type: 'noul',
+        instructions:
+          'Did the student verbally or textually explain the core "why" or real-world mechanism behind at least one target concept accurately in their own words?',
+        criteria: {
+          true_description:
+            'Student gives an accurate, authentic explanation of how or why the concept works.',
+          false_description:
+            'Only one-word replies, off-topic remarks, or factually wrong claims with no sound explanation.',
+        },
+      },
+      conceptual_clarity_score: {
+        type: 'score',
+        instructions:
+          'Score the student oral defense conceptual clarity against the target concept tags from 0 to 3.',
+        criteria: [
+          '0 - Empty or completely off-topic.',
+          '1 - Mentions keywords without explaining why or how.',
+          '2 - Clear, accurate explanation of main concepts with minor gaps.',
+          '3 - Strong, confident explanation with clear causal reasoning or real-world application.',
+        ],
+      },
+    },
+  });
+
+  const clarityAns = decision.answers?.clarity_demonstrated;
+  const scoreAns = decision.answers?.conceptual_clarity_score;
+  const clarityProb = clarityAns?.type === 'noul' ? clarityAns.noul : 0;
+  const clarityConf = clarityAns?.type === 'noul' ? clarityAns.confidence : 0.6;
+  const tier = scoreAns?.type === 'score' ? Math.round(scoreAns.score) : 1;
+
+  // Use gemini-4-hydrogen (store: false) to map which concept tags were mastered vs need one more pass,
+  // and provide calibrated fallback evaluation when Decisions API confidence < 0.75.
+  const ai = getInteractionsClient();
+  const analysis = await ai.interactions.create({
+    model: 'gemini-4-hydrogen',
+    store: false,
+    system_instruction:
+      'You are an encouraging study coach reviewing a 90-second teen oral defense transcript. Identify which seed concept tags were clearly explained vs which ones need one more pass, and give 1-2 warm coaching sentences. Never judge harshly.',
+    input: JSON.stringify({
+      subject: params.subject,
+      topic: params.curriculum_topic,
+      concept_tags: params.concept_tags,
+      transcript: params.transcript_turns,
+      decisions_signal: { clarity_prob: clarityProb, clarity_confidence: clarityConf, score_tier: tier },
+    }),
+    response_format: {
+      type: Type.OBJECT,
+      properties: {
+        mastered_tags: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              summary: { type: Type.STRING },
+            },
+            required: ['label', 'summary'],
+          },
+        },
+        missed_tags: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+        },
+        feedback: { type: Type.STRING },
+        fallback_pass: { type: Type.BOOLEAN },
+      },
+      required: ['mastered_tags', 'missed_tags', 'feedback', 'fallback_pass'],
+    },
+  });
+
+  const parsed = parseJsonSafe<{
+    mastered_tags: Array<{ label: string; summary: string }>;
+    missed_tags: string[];
+    feedback: string;
+    fallback_pass: boolean;
+  }>(extractInteractionText(analysis as never));
+
+  const mastered_tags = (parsed.mastered_tags ?? [])
+    .filter((m) => m.label && m.summary)
+    .slice(0, 6)
+    .map((m) => ({
+      label: m.label.slice(0, 100),
+      summary: m.summary.slice(0, 400),
+    }));
+
+  const missed_tags = (parsed.missed_tags ?? [])
+    .map((t) => String(t).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const decisionPass = clarityConf >= 0.75 ? clarityProb >= 0.55 || tier >= 2 : Boolean(parsed.fallback_pass);
+  const demonstrated = decisionPass && mastered_tags.length > 0;
+
+  const baseScore = Math.round((Math.max(0, Math.min(3, tier)) / 3) * 75 + (mastered_tags.length / Math.max(1, params.concept_tags.length)) * 25);
+  const finalScore = demonstrated ? Math.max(70, Math.min(100, baseScore)) : Math.min(64, Math.max(35, baseScore));
+
+  const cryptographic_hash = demonstrated
+    ? sha256Hex(`${params.uid}|${params.session_id}|${params.curriculum_topic}|oral|${finalScore}|${Date.now()}`)
+    : null;
+
+  return {
+    score: finalScore,
+    mastery_state: demonstrated ? 'demonstrated' : 'needs_recovery',
+    mastered_tags,
+    missed_tags: demonstrated ? [] : missed_tags.length > 0 ? missed_tags : params.concept_tags.slice(0, 2),
+    feedback:
+      parsed.feedback ||
+      (demonstrated
+        ? 'Great clarity explaining these ideas out loud in your own words!'
+        : 'Good effort! One or two concepts need one more quick pass.'),
+    clarity_confidence: Number(clarityConf.toFixed(3)),
+    cryptographic_hash,
+  };
+}
+
+export const BADGES_STORAGE_DIR = path.resolve(process.cwd(), 'generated_badges');
+
+export interface MintProofArtifactResult {
+  proof_artifact_url: string;
+  cryptographic_hash: string;
+  badge_error?: string;
+  requires_paid_key?: boolean;
+}
+
+export async function mintProofArtifactBadge(params: {
+  uid: string;
+  achievement_id: string;
+  title: string;
+  subject: string;
+  concept_tags: string[];
+  verification_level: 'demonstrated' | 'parent';
+  quiz_score: number;
+  recovery_used: boolean;
+}): Promise<MintProofArtifactResult> {
+  const ai = getInteractionsClient();
+
+  const milestoneCanonicalPayload = JSON.stringify({
+    uid: params.uid,
+    achievement_id: params.achievement_id,
+    title: params.title,
+    subject: params.subject,
+    concept_tags: params.concept_tags,
+    verification_level: params.verification_level,
+    quiz_score: params.quiz_score,
+    recovery_used: params.recovery_used,
+    issued_at_ms: Date.now(),
+  });
+  const cryptographic_hash = sha256Hex(milestoneCanonicalPayload);
+
+  const isParentVerified = params.verification_level === 'parent';
+  const accentPalette = isParentVerified
+    ? 'warm gilded amber gold (#F59E0B) and celestial bronze trim'
+    : 'electric teal (#0EA5E9) and luminous cyan accents';
+
+  const crestPrompt = [
+    `Create a bespoke, museum-grade commemorative achievement crest emblem on a deep midnight slate (#0F172A) background.`,
+    `Subject area: ${params.subject}. Milestone title: "${params.title}".`,
+    `Key ideas to symbolize visually: ${params.concept_tags.slice(0, 4).join(', ')}.`,
+    `Style: refined geometric enamel pin / vector emblem crest, clean crisp edges, ${accentPalette}, balanced symmetrical medallion composition.`,
+    `Do NOT include any words, letters, watermarks, or gibberish text inside the artwork. Pure visual symbolism only.`,
+  ].join(' ');
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-nano-banana-2.1',
+      contents: {
+        parts: [{ text: crestPrompt }],
+      },
+      config: {
+        imageConfig: {
+          aspectRatio: '1:1',
+          imageSize: '1K',
+        },
+      },
+    });
+
+    let imageBase64 = '';
+    let mimeType = 'image/png';
+    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+      if (part.inlineData?.data) {
+        imageBase64 = part.inlineData.data;
+        mimeType = part.inlineData.mimeType ?? 'image/png';
+        break;
+      }
+    }
+
+    if (!imageBase64) {
+      return {
+        proof_artifact_url: '',
+        cryptographic_hash,
+        badge_error: 'Nano Banana 2.1 did not return an image asset.',
+      };
+    }
+
+    const ext = mimeType.includes('jpeg') || mimeType.includes('jpg')
+      ? 'jpg'
+      : mimeType.includes('webp')
+      ? 'webp'
+      : 'png';
+
+    fs.mkdirSync(BADGES_STORAGE_DIR, { recursive: true });
+    const safeAchId = params.achievement_id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const filename = `${safeAchId}_${params.verification_level}_${cryptographic_hash.slice(0, 10)}.${ext}`;
+    const resolvedPath = path.resolve(BADGES_STORAGE_DIR, filename);
+    if (!resolvedPath.startsWith(BADGES_STORAGE_DIR + path.sep)) {
+      throw new Error('Invalid badge path.');
+    }
+
+    fs.writeFileSync(resolvedPath, Buffer.from(imageBase64, 'base64'));
+
+    return {
+      proof_artifact_url: `/api/badges/${filename}`,
+      cryptographic_hash,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isQuotaOrPaidKey =
+      msg.includes('403') ||
+      msg.includes('429') ||
+      msg.includes('PERMISSION_DENIED') ||
+      msg.includes('RESOURCE_EXHAUSTED') ||
+      msg.toLowerCase().includes('billing') ||
+      msg.toLowerCase().includes('paid');
+
+    return {
+      proof_artifact_url: '',
+      cryptographic_hash,
+      requires_paid_key: isQuotaOrPaidKey,
+      badge_error: isQuotaOrPaidKey
+        ? 'Custom crest artwork via Nano Banana 2.1 requires a billing-enabled API key in Settings > Secrets. Milestone verification hash was recorded.'
+        : `Could not generate Nano Banana 2.1 crest artwork (${msg}). Milestone verification hash was recorded.`,
+    };
+  }
+}
+
 

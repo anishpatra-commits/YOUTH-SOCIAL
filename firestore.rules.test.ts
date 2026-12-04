@@ -24,6 +24,8 @@ const securityChecks = [
   { name: '14. Discover daily progress capped at 12 project IDs', pattern: /isValidStringList\(data\.viewed_project_ids, 0, 12\)/ },
   { name: '15. Goals milestones list strictly bounded and typed', pattern: /data\.milestones\.size\(\) >= 1 && data\.milestones\.size\(\) <= 8/ },
   { name: '16. KnowledgeNodes embedding vector bounded and typed', pattern: /data\.embedding_vector\[0\] is number/ },
+  { name: '17. StudySession allows quiz and live_oral modes', pattern: /data\.mode in \['quiz', 'live_oral'\]/ },
+  { name: '18. Achievement validates bounded proof_artifact_url', pattern: /isStringBounded\(data\.proof_artifact_url, 0, 300\)/ },
 ];
 
 for (const check of securityChecks) {

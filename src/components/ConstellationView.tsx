@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  Award,
   CheckCircle2,
   Compass,
   Link2,
+  Loader2,
   Maximize2,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -18,6 +22,10 @@ import {
   refreshKnowledgeNode,
   type KnowledgeNodeDoc,
 } from '../lib/sprint2Storage';
+import {
+  updateAchievementProofArtifact,
+  type AchievementRecord,
+} from '../lib/studyStorage';
 
 interface ConstellationViewProps {
   onGoToStudyProof: () => void;
@@ -130,8 +138,12 @@ function computeStarLayout(
 }
 
 export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) {
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
   const [nodes, setNodes] = useState<KnowledgeNodeDoc[]>([]);
+  const [achievements, setAchievements] = useState<AchievementRecord[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mintingAchId, setMintingAchId] = useState<string | null>(null);
+  const [drawerNotice, setDrawerNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewRefreshState, setPreviewRefreshState] = useState(false);
@@ -170,7 +182,22 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
       (error) => handleFirestoreError(error, OperationType.LIST, 'knowledge_nodes')
     );
 
-    return () => unsub();
+    const achQuery = query(collection(db, 'achievements'), where('owner_id', '==', user.uid));
+    const unsubAch = onSnapshot(
+      achQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<AchievementRecord, 'id'>) }))
+          .sort((a, b) => (b.issued_at?.toMillis() ?? 0) - (a.issued_at?.toMillis() ?? 0));
+        setAchievements(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'achievements')
+    );
+
+    return () => {
+      unsub();
+      unsubAch();
+    };
   }, [user]);
 
   const positioned = useMemo(
@@ -249,6 +276,48 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
     }
   };
 
+  const handleMintCrest = async (ach: AchievementRecord) => {
+    setMintingAchId(ach.id);
+    setDrawerNotice(null);
+    try {
+      const token = await getIdToken();
+      const resp = await fetch('/api/achievements/mint-badge', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          achievement_id: ach.id,
+          title: ach.title,
+          subject: ach.subject,
+          concept_tags: ach.concept_tags,
+          verification_level: ach.verification_level,
+          quiz_score: ach.quiz_score,
+          recovery_used: ach.recovery_used,
+        }),
+      });
+      const data = (await resp.json()) as {
+        proof_artifact_url?: string;
+        cryptographic_hash?: string;
+        badge_error?: string;
+      };
+      if (data.proof_artifact_url && data.cryptographic_hash) {
+        await updateAchievementProofArtifact({
+          achievementId: ach.id,
+          proofArtifactUrl: data.proof_artifact_url,
+          cryptographicHash: data.cryptographic_hash,
+        });
+      } else if (data.badge_error) {
+        setDrawerNotice(data.badge_error);
+      }
+    } catch (err) {
+      setDrawerNotice(err instanceof Error ? err.message : 'Unable to generate Proof Artifact crest.');
+    } finally {
+      setMintingAchId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Constellation Header */}
@@ -265,6 +334,15 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Award className="w-3.5 h-3.5 text-amber-400" />
+            <span>Proof Artifacts Drawer ({achievements.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setPreviewRefreshState((v) => !v)}
@@ -591,6 +669,130 @@ export function ConstellationView({ onGoToStudyProof }: ConstellationViewProps) 
           )}
         </aside>
       </div>
+
+      {/* Bespoke Proof Artifacts Drawer */}
+      {drawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Proof Artifacts Drawer"
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end"
+        >
+          <div className="w-full max-w-md bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
+            <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold text-[#0E6B76] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Proof Artifacts · Nano Banana 2.1</span>
+                </p>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">
+                  Verifiable Crest Collection
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Each crest carries a SHA-256 proof hash tied to your milestone record.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close Proof Artifacts Drawer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {drawerNotice && (
+              <div className="mx-6 mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                {drawerNotice}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {achievements.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <Award className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-sm font-medium text-slate-700">
+                    No Proof Artifacts minted yet
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Pass a Study Proof quiz or 90s Live Oral Defense to mint your first bespoke crest.
+                  </p>
+                </div>
+              ) : (
+                achievements.map((ach) => {
+                  const isParent = ach.verification_level === 'parent';
+                  return (
+                    <div
+                      key={ach.id}
+                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-start gap-4"
+                    >
+                      {ach.proof_artifact_url ? (
+                        <img
+                          src={ach.proof_artifact_url}
+                          alt={`Custom crest for ${ach.title}`}
+                          className="w-16 h-16 rounded-xl border border-slate-200 object-cover shrink-0 bg-[#0F172A]"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-xl bg-[#0F172A] border border-slate-700 flex items-center justify-center shrink-0">
+                          <Award
+                            className={`w-7 h-7 ${
+                              isParent ? 'text-amber-400' : 'text-sky-400'
+                            }`}
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              isParent ? 'text-amber-700' : 'text-[#0E6B76]'
+                            }`}
+                          >
+                            {isParent ? 'Parent-Verified' : 'Demonstrated'}
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            {ach.quiz_score}%
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-slate-900 truncate">
+                          {ach.title}
+                        </h3>
+                        <p className="text-xs text-slate-600">{ach.subject}</p>
+                        <p className="font-mono text-[10px] text-slate-500 truncate">
+                          SHA-256: {ach.cryptographic_hash}
+                        </p>
+
+                        {!ach.proof_artifact_url && (
+                          <button
+                            type="button"
+                            disabled={mintingAchId === ach.id}
+                            onClick={() => void handleMintCrest(ach)}
+                            className="mt-2 px-2.5 py-1 rounded-lg bg-[#0E6B76] hover:bg-[#0B5660] disabled:opacity-60 text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {mintingAchId === ach.id ? (
+                              <>
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                                <span>Minting crest...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-3 h-3" />
+                                <span>Mint Crest</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

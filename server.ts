@@ -1,13 +1,20 @@
 import 'dotenv/config';
 import express from 'express';
+import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
 import {
+  BADGES_STORAGE_DIR,
+  connectLiveOralDefenseSession,
   embedMasteredConcepts,
+  extractConceptsForOralDefense,
   forkProjectPath,
   generateStudyAssessment,
+  gradeOralDefense,
   gradeStudyAssessment,
+  mintProofArtifactBadge,
   runSafetyShield,
 } from './src/server/geminiService.ts';
 
@@ -92,6 +99,21 @@ async function startServer() {
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/badges/:filename', (req, res) => {
+    const filename = req.params.filename;
+    if (!/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp)$/.test(filename)) {
+      res.status(400).json({ error: 'Invalid badge asset name.' });
+      return;
+    }
+    const resolvedPath = path.resolve(BADGES_STORAGE_DIR, filename);
+    if (!resolvedPath.startsWith(BADGES_STORAGE_DIR + path.sep) || !fs.existsSync(resolvedPath)) {
+      res.status(404).json({ error: 'Badge crest not found.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(resolvedPath);
+  });
+
   app.post('/api/study-proof/generate', async (req, res) => {
     try {
       await verifyFirebaseBearerToken(req.headers.authorization);
@@ -140,7 +162,6 @@ async function startServer() {
         }
       }
 
-      // Run Decisions API Safety Shield on uploaded text/image before generating quiz
       if (cleanNotes || (cleanBase64 && cleanMime.startsWith('image/'))) {
         const safety = await runSafetyShield({
           text: cleanNotes,
@@ -167,6 +188,76 @@ async function startServer() {
       res.json(assessment);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to generate Study Proof quiz.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/study-proof/extract-concepts', async (req, res) => {
+    try {
+      await verifyFirebaseBearerToken(req.headers.authorization);
+
+      const { subject, difficulty, notesText, fileBase64, fileMimeType } = req.body as {
+        subject?: unknown;
+        difficulty?: unknown;
+        notesText?: unknown;
+        fileBase64?: unknown;
+        fileMimeType?: unknown;
+      };
+
+      if (typeof subject !== 'string' || !subject.trim() || subject.trim().length > 80) {
+        res.status(400).json({ error: 'Please provide a valid subject (1–80 characters).' });
+        return;
+      }
+
+      const validDifficulty =
+        difficulty === 'beginner' ||
+        difficulty === 'intermediate' ||
+        difficulty === 'advanced' ||
+        difficulty === 'exam_prep'
+          ? difficulty
+          : 'intermediate';
+
+      const cleanNotes = typeof notesText === 'string' ? notesText.trim().slice(0, 20000) : '';
+      const cleanBase64 = typeof fileBase64 === 'string' ? fileBase64.trim() : '';
+      const cleanMime = typeof fileMimeType === 'string' ? fileMimeType.trim() : '';
+
+      if (!cleanNotes && !cleanBase64) {
+        res.status(400).json({ error: 'Paste study notes or upload a photo/PDF before starting Live Oral Defense.' });
+        return;
+      }
+      if (cleanNotes && !cleanBase64 && cleanNotes.length < 30) {
+        res.status(400).json({ error: 'Please paste at least 30 characters of study notes first.' });
+        return;
+      }
+      if (cleanBase64 && (!ALLOWED_UPLOAD_MIMES.has(cleanMime) || cleanBase64.length > 10_000_000)) {
+        res.status(400).json({ error: 'Invalid or oversized upload file.' });
+        return;
+      }
+
+      if (cleanNotes || (cleanBase64 && cleanMime.startsWith('image/'))) {
+        const safety = await runSafetyShield({
+          text: cleanNotes,
+          imageBase64: cleanMime.startsWith('image/') ? cleanBase64 : undefined,
+          imageMimeType: cleanMime.startsWith('image/') ? cleanMime : undefined,
+        });
+        if (!safety.approved) {
+          res.status(422).json({ error: safety.user_guidance, safety });
+          return;
+        }
+      }
+
+      const extracted = await extractConceptsForOralDefense({
+        subject: subject.trim(),
+        difficulty: validDifficulty,
+        notesText: cleanNotes || undefined,
+        fileBase64: cleanBase64 || undefined,
+        fileMimeType: cleanMime || undefined,
+      });
+
+      res.json(extracted);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to extract concepts.';
       const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
       res.status(status).json({ error: message });
     }
@@ -211,6 +302,120 @@ async function startServer() {
       res.json(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to grade Study Proof quiz.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/study-proof/oral-grade', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+
+      const { session_id, subject, curriculum_topic, concept_tags, transcript_turns } = req.body as {
+        session_id?: unknown;
+        subject?: unknown;
+        curriculum_topic?: unknown;
+        concept_tags?: unknown;
+        transcript_turns?: unknown;
+      };
+
+      if (
+        typeof session_id !== 'string' ||
+        typeof subject !== 'string' ||
+        typeof curriculum_topic !== 'string' ||
+        !Array.isArray(concept_tags) ||
+        !Array.isArray(transcript_turns)
+      ) {
+        res.status(400).json({ error: 'Invalid oral defense transcript payload.' });
+        return;
+      }
+
+      const cleanTags = concept_tags
+        .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+        .slice(0, 8);
+
+      const cleanTurns = transcript_turns
+        .filter(
+          (t): t is { speaker: 'student' | 'peer'; text: string } =>
+            typeof t === 'object' &&
+            t !== null &&
+            ((t as { speaker?: unknown }).speaker === 'student' ||
+              (t as { speaker?: unknown }).speaker === 'peer') &&
+            typeof (t as { text?: unknown }).text === 'string'
+        )
+        .map((t) => ({ speaker: t.speaker, text: t.text.slice(0, 1500) }))
+        .slice(0, 60);
+
+      const result = await gradeOralDefense({
+        uid: authUser.uid,
+        session_id,
+        subject: subject.trim().slice(0, 80),
+        curriculum_topic: curriculum_topic.trim().slice(0, 140),
+        concept_tags: cleanTags.length > 0 ? cleanTags : [curriculum_topic.trim().slice(0, 80)],
+        transcript_turns: cleanTurns,
+      });
+
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to grade Live Oral Defense.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/achievements/mint-badge', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+
+      const {
+        achievement_id,
+        title,
+        subject,
+        concept_tags,
+        verification_level,
+        quiz_score,
+        recovery_used,
+      } = req.body as {
+        achievement_id?: unknown;
+        title?: unknown;
+        subject?: unknown;
+        concept_tags?: unknown;
+        verification_level?: unknown;
+        quiz_score?: unknown;
+        recovery_used?: unknown;
+      };
+
+      if (
+        typeof achievement_id !== 'string' ||
+        !achievement_id.trim() ||
+        typeof title !== 'string' ||
+        !title.trim() ||
+        typeof subject !== 'string' ||
+        !subject.trim()
+      ) {
+        res.status(400).json({ error: 'Achievement details are required to mint a Proof Artifact crest.' });
+        return;
+      }
+
+      const validLevel = verification_level === 'parent' ? 'parent' : 'demonstrated';
+      const cleanTags = Array.isArray(concept_tags)
+        ? concept_tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 8)
+        : [subject.trim()];
+
+      const minted = await mintProofArtifactBadge({
+        uid: authUser.uid,
+        achievement_id: achievement_id.trim().slice(0, 100),
+        title: title.trim().slice(0, 140),
+        subject: subject.trim().slice(0, 80),
+        concept_tags: cleanTags,
+        verification_level: validLevel,
+        quiz_score: typeof quiz_score === 'number' ? Math.max(0, Math.min(100, Math.round(quiz_score))) : 80,
+        recovery_used: Boolean(recovery_used),
+      });
+
+      res.json(minted);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to mint Proof Artifact badge.';
       const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
       res.status(status).json({ error: message });
     }
@@ -372,8 +577,117 @@ async function startServer() {
     });
   }
 
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    const pathname = (request.url || '').split('?')[0];
+    if (pathname === '/ws/live-defense') {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit('connection', ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  wss.on('connection', (clientWs) => {
+    let liveSession: {
+      sendRealtimeInput: (input: { audio?: { data: string; mimeType: string }; text?: string }) => void;
+      close: () => void;
+    } | null = null;
+    let closed = false;
+
+    const safeSend = (payload: unknown) => {
+      if (!closed && clientWs.readyState === 1) {
+        clientWs.send(JSON.stringify(payload));
+      }
+    };
+
+    clientWs.on('message', async (rawData) => {
+      try {
+        const msg = JSON.parse(rawData.toString()) as {
+          type?: string;
+          token?: string;
+          subject?: string;
+          curriculum_topic?: string;
+          concept_tags?: string[];
+          data?: string;
+          text?: string;
+        };
+
+        if (msg.type === 'init') {
+          if (liveSession) return;
+          if (!msg.token) {
+            safeSend({ type: 'error', message: 'Authentication required to open Live Oral Defense.' });
+            clientWs.close(4001, 'Unauthorized');
+            return;
+          }
+          await verifyFirebaseBearerToken(`Bearer ${msg.token}`);
+
+          const subject = typeof msg.subject === 'string' && msg.subject.trim() ? msg.subject.trim().slice(0, 80) : 'Study Topic';
+          const topic = typeof msg.curriculum_topic === 'string' && msg.curriculum_topic.trim() ? msg.curriculum_topic.trim().slice(0, 140) : subject;
+          const tags = Array.isArray(msg.concept_tags)
+            ? msg.concept_tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 8)
+            : [topic];
+
+          const { session, usedModel } = await connectLiveOralDefenseSession({
+            subject,
+            curriculum_topic: topic,
+            concept_tags: tags,
+            onAudioChunk: (data) => safeSend({ type: 'audio', data }),
+            onInputTranscript: (text) => safeSend({ type: 'inputTranscript', text }),
+            onOutputTranscript: (text) => safeSend({ type: 'outputTranscript', text }),
+            onInterrupted: () => safeSend({ type: 'interrupted' }),
+            onTurnComplete: () => safeSend({ type: 'turnComplete' }),
+            onError: (message) => safeSend({ type: 'error', message }),
+            onClose: () => safeSend({ type: 'sessionClosed' }),
+          });
+
+          liveSession = session;
+          safeSend({ type: 'ready', model: usedModel });
+          return;
+        }
+
+        if (!liveSession) return;
+
+        if (msg.type === 'audio' && typeof msg.data === 'string' && msg.data.length > 0) {
+          liveSession.sendRealtimeInput({
+            audio: { data: msg.data, mimeType: 'audio/pcm;rate=16000' },
+          });
+        } else if (msg.type === 'text' && typeof msg.text === 'string' && msg.text.trim().length > 0) {
+          liveSession.sendRealtimeInput({
+            text: msg.text.trim().slice(0, 1000),
+          });
+        } else if (msg.type === 'stop') {
+          try {
+            liveSession.close();
+          } catch {
+            // ignore
+          }
+          liveSession = null;
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Live Oral Defense connection failed.';
+        safeSend({ type: 'error', message });
+      }
+    });
+
+    clientWs.on('close', () => {
+      closed = true;
+      if (liveSession) {
+        try {
+          liveSession.close();
+        } catch {
+          // ignore
+        }
+        liveSession = null;
+      }
+    });
+  });
+
   const PORT = 3000;
-  app.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`ProofCraft server running on http://0.0.0.0:${PORT}`);
   });
 }

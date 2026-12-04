@@ -85,7 +85,7 @@ service cloud.firestore {
         && data.difficulty in ['beginner', 'intermediate', 'advanced', 'exam_prep']
         && isValidSha256(data.material_hash)
         && data.input_type in ['notes', 'image', 'pdf']
-        && data.mode == 'quiz'
+        && data.mode in ['quiz', 'live_oral']
         && isValidStringList(data.concept_tags, 1, 10)
         && isValidStringList(data.missed_tags, 0, 10)
         && data.score is number && data.score >= 0 && data.score <= 100
@@ -122,12 +122,12 @@ service cloud.firestore {
       return data.keys().hasAll([
           'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
           'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
-          'cryptographic_hash', 'parent_note', 'issued_at', 'verified_at'
+          'cryptographic_hash', 'proof_artifact_url', 'parent_note', 'issued_at', 'verified_at'
         ])
         && data.keys().hasOnly([
           'owner_id', 'parent_id', 'session_id', 'category', 'title', 'subject',
           'concept_tags', 'verification_level', 'quiz_score', 'recovery_used',
-          'cryptographic_hash', 'parent_note', 'issued_at', 'verified_at'
+          'cryptographic_hash', 'proof_artifact_url', 'parent_note', 'issued_at', 'verified_at'
         ])
         && isValidId(data.owner_id)
         && isValidId(data.parent_id)
@@ -141,6 +141,7 @@ service cloud.firestore {
         && data.quiz_score is number && data.quiz_score >= 0 && data.quiz_score <= 100
         && data.recovery_used is bool
         && isValidSha256(data.cryptographic_hash)
+        && isStringBounded(data.proof_artifact_url, 0, 300)
         && isStringBounded(data.parent_note, 0, 300)
         && data.issued_at is timestamp
         && (data.verified_at == null || data.verified_at is timestamp);
@@ -371,9 +372,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isValidId(achId)
         && existing().parent_id == request.auth.uid
-        && existing().verification_level == 'demonstrated'
         && isValidAchievement(incoming())
-        && incoming().verification_level == 'parent'
         && incoming().owner_id == existing().owner_id
         && incoming().parent_id == existing().parent_id
         && incoming().session_id == existing().session_id
@@ -382,13 +381,24 @@ service cloud.firestore {
         && incoming().subject == existing().subject
         && incoming().quiz_score == existing().quiz_score
         && incoming().recovery_used == existing().recovery_used
-        && incoming().cryptographic_hash == existing().cryptographic_hash
         && incoming().issued_at == existing().issued_at
-        && incoming().verified_at == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note'])
-        && exists(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family'))
-        && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.parent_id == request.auth.uid
-        && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified';
+        && (
+          (
+            existing().verification_level == 'demonstrated'
+            && incoming().verification_level == 'parent'
+            && incoming().verified_at == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note', 'proof_artifact_url', 'cryptographic_hash'])
+            && exists(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family'))
+            && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.parent_id == request.auth.uid
+            && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified'
+          )
+          || (
+            incoming().verification_level == existing().verification_level
+            && incoming().verified_at == existing().verified_at
+            && incoming().parent_note == existing().parent_note
+            && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_url', 'cryptographic_hash'])
+          )
+        );
       allow delete: if false;
     }
 

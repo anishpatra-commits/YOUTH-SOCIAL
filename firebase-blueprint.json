@@ -40,7 +40,7 @@
         "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "exam_prep"] },
         "material_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
         "input_type": { "type": "string", "enum": ["notes", "image", "pdf"] },
-        "mode": { "type": "string", "enum": ["quiz"] },
+        "mode": { "type": "string", "enum": ["quiz", "live_oral"] },
         "concept_tags": { "type": "array" },
         "missed_tags": { "type": "array" },
         "score": { "type": "number" },
@@ -86,11 +86,12 @@
         "quiz_score": { "type": "number" },
         "recovery_used": { "type": "boolean" },
         "cryptographic_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "proof_artifact_url": { "type": "string", "maxLength": 300 },
         "parent_note": { "type": "string", "maxLength": 300 },
         "issued_at": { "type": "string", "format": "date-time" },
         "verified_at": { "type": "string", "format": "date-time" }
       },
-      "required": ["owner_id", "parent_id", "session_id", "category", "title", "subject", "concept_tags", "verification_level", "quiz_score", "recovery_used", "cryptographic_hash", "parent_note", "issued_at"]
+      "required": ["owner_id", "parent_id", "session_id", "category", "title", "subject", "concept_tags", "verification_level", "quiz_score", "recovery_used", "cryptographic_hash", "proof_artifact_url", "parent_note", "issued_at"]
     },
     "SafetyCase": {
       "title": "SafetyCase",

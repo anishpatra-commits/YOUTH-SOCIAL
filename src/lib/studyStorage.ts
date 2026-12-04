@@ -26,7 +26,7 @@ export interface StudySessionRecord {
   difficulty: DifficultyTier;
   material_hash: string;
   input_type: 'notes' | 'image' | 'pdf';
-  mode: 'quiz';
+  mode: 'quiz' | 'live_oral';
   concept_tags: string[];
   missed_tags: string[];
   score: number;
@@ -50,6 +50,7 @@ export interface AchievementRecord {
   quiz_score: number;
   recovery_used: boolean;
   cryptographic_hash: string;
+  proof_artifact_url?: string;
   parent_note: string;
   issued_at?: Timestamp;
   verified_at?: Timestamp | null;
@@ -100,6 +101,7 @@ export async function createStudySessionDoc(params: {
   difficulty: DifficultyTier;
   material_hash: string;
   input_type: 'notes' | 'image' | 'pdf';
+  mode?: 'quiz' | 'live_oral';
   concept_tags: string[];
 }): Promise<void> {
   const id = sanitizeId(params.sessionId);
@@ -114,7 +116,7 @@ export async function createStudySessionDoc(params: {
       difficulty: params.difficulty,
       material_hash: params.material_hash,
       input_type: params.input_type,
-      mode: 'quiz',
+      mode: params.mode === 'live_oral' ? 'live_oral' : 'quiz',
       concept_tags: sanitizeTags(params.concept_tags, params.subject),
       missed_tags: [],
       score: 0,
@@ -162,6 +164,7 @@ export async function issueDemonstratedAchievement(params: {
   quiz_score: number;
   recovery_used: boolean;
   cryptographic_hash: string;
+  proof_artifact_url?: string;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
   const sessId = sanitizeId(params.sessionId);
@@ -180,6 +183,7 @@ export async function issueDemonstratedAchievement(params: {
       quiz_score: Math.max(0, Math.min(100, Math.round(params.quiz_score))),
       recovery_used: params.recovery_used,
       cryptographic_hash: params.cryptographic_hash,
+      proof_artifact_url: (params.proof_artifact_url ?? '').trim().slice(0, 300),
       parent_note: '',
       issued_at: serverTimestamp(),
       verified_at: null,
@@ -192,15 +196,40 @@ export async function issueDemonstratedAchievement(params: {
 export async function approveAchievementByParent(params: {
   achievementId: string;
   parentNote?: string;
+  proofArtifactUrl?: string;
+  cryptographicHash?: string;
+}): Promise<void> {
+  const achId = sanitizeId(params.achievementId);
+  const path = `achievements/${achId}`;
+
+  try {
+    const payload: Record<string, unknown> = {
+      verification_level: 'parent',
+      verified_at: serverTimestamp(),
+      parent_note: (params.parentNote ?? 'Milestone verified by parent.').trim().slice(0, 300),
+      proof_artifact_url: (params.proofArtifactUrl ?? '').trim().slice(0, 300),
+    };
+    if (params.cryptographicHash && /^[a-f0-9]{64}$/.test(params.cryptographicHash)) {
+      payload.cryptographic_hash = params.cryptographicHash;
+    }
+    await updateDoc(doc(db, 'achievements', achId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateAchievementProofArtifact(params: {
+  achievementId: string;
+  proofArtifactUrl: string;
+  cryptographicHash: string;
 }): Promise<void> {
   const achId = sanitizeId(params.achievementId);
   const path = `achievements/${achId}`;
 
   try {
     await updateDoc(doc(db, 'achievements', achId), {
-      verification_level: 'parent',
-      verified_at: serverTimestamp(),
-      parent_note: (params.parentNote ?? 'Milestone verified by parent.').trim().slice(0, 300),
+      proof_artifact_url: params.proofArtifactUrl.trim().slice(0, 300),
+      cryptographic_hash: params.cryptographicHash,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
