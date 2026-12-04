@@ -26,6 +26,7 @@ import {
   type GoalMilestone,
   type StructuredReactionType,
 } from '../lib/sprint2Storage';
+import { syncPortfolioStats } from '../lib/statsStorage';
 import { OfflineFocusTimer } from './OfflineFocusTimer';
 
 type AgeFilter = 'all' | '14-15' | '16-17';
@@ -254,6 +255,7 @@ export function DiscoverDeckView() {
         coaching_note: forked.coaching_note,
         milestones: forked.milestones,
       });
+      void syncPortfolioStats(getIdToken);
 
       await recordDiscoverReaction({
         uid: user.uid,

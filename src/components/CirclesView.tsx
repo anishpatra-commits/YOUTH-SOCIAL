@@ -39,6 +39,12 @@ import {
   type CoopRoomDoc,
   type CoopStatusTag,
 } from '../lib/sprint3Storage';
+import {
+  notifyCoopSprintComplete,
+  subscribeToCircleMomentum,
+  syncPortfolioStats,
+  type CircleMomentumDoc,
+} from '../lib/statsStorage';
 
 interface ModerateResponse {
   decision: 'approved' | 'held' | 'blocked_pii' | 'crisis_escalation';
@@ -104,7 +110,10 @@ export function CirclesView() {
   const [postResult, setPostResult] = useState<ModerateResponse | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
   const [rippledIds, setRippledIds] = useState<Set<string>>(new Set());
+  const [circleMomentum, setCircleMomentum] = useState<CircleMomentumDoc | null>(null);
+  const [sprintVerifiedBanner, setSprintVerifiedBanner] = useState<string | null>(null);
 
+  const verifiedSprintKeyRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -182,7 +191,11 @@ export function CirclesView() {
       },
       (err) => handleFirestoreError(err, OperationType.GET, `coop_rooms/${selectedCircleId}`)
     );
-    return () => unsubRoom();
+    const unsubMomentum = subscribeToCircleMomentum(selectedCircleId, setCircleMomentum);
+    return () => {
+      unsubRoom();
+      unsubMomentum();
+    };
   }, [user, selectedCircleId]);
 
   const activeCircle =
@@ -214,6 +227,28 @@ export function CirclesView() {
   const timerRemainingMs = coopRoom?.timer_end
     ? Math.max(0, coopRoom.timer_end.toMillis() - nowMs)
     : 25 * 60 * 1000;
+
+  useEffect(() => {
+    if (!user || !amInRoom || !coopRoom?.timer_end) return;
+    const timerEndMs = coopRoom.timer_end.toMillis();
+    if (nowMs < timerEndMs) return;
+
+    const sprintKey = `${coopRoom.room_id}_${timerEndMs}`;
+    if (verifiedSprintKeyRef.current === sprintKey) return;
+    verifiedSprintKeyRef.current = sprintKey;
+
+    void notifyCoopSprintComplete({
+      getIdToken,
+      roomId: coopRoom.room_id,
+      circleId: coopRoom.circle_id,
+    }).then((res) => {
+      if (res?.counted) {
+        setSprintVerifiedBanner(
+          '25-minute Co-Op Sprint verified! Your Proof Streak and Circle Momentum increased.'
+        );
+      }
+    });
+  }, [user, amInRoom, coopRoom, nowMs, getIdToken]);
 
   const handleJoinRoom = async () => {
     if (!user) return;
@@ -428,6 +463,7 @@ export function CirclesView() {
         effortTier: data.effort_tier,
         moderationState: 'approved',
       });
+      void syncPortfolioStats(getIdToken);
 
       setProjTitle('');
       setProjCaption('');
@@ -445,6 +481,7 @@ export function CirclesView() {
     if (rippledIds.has(projectId)) return;
     setRippledIds((prev) => new Set(prev).add(projectId));
     await incrementCircleProjectRipple(projectId);
+    void syncPortfolioStats(getIdToken);
   };
 
   return (
@@ -530,6 +567,37 @@ export function CirclesView() {
           );
         })}
       </div>
+
+      {/* Shared Circle Momentum (Single Collective Bar — Zero Individual Rankings) */}
+      <section className="glass-panel rounded-3xl px-6 py-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+            <Sparkles className="w-4 h-4 text-[#0EA5E9]" />
+            <span>Shared Circle Momentum · {activeCircle.name}</span>
+          </div>
+          <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+            {circleMomentum?.weekly_verified_proofs ?? 0} / {circleMomentum?.weekly_goal ?? 25} verified proofs this week
+          </span>
+        </div>
+        <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#0E6B76] via-[#0EA5E9] to-amber-400 transition-all duration-500"
+            style={{
+              width: `${Math.min(
+                100,
+                Math.round(
+                  ((circleMomentum?.weekly_verified_proofs ?? 0) /
+                    Math.max(1, circleMomentum?.weekly_goal ?? 25)) *
+                    100
+                )
+              )}%`,
+            }}
+          />
+        </div>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          Collective team momentum only—no individual member rankings or comparison leaderboards.
+        </p>
+      </section>
 
       {/* Pre-Moderated Project Update Composer */}
       {composerOpen && (
@@ -853,6 +921,13 @@ export function CirclesView() {
           {coopError && (
             <p className="text-xs text-rose-300 bg-rose-950/60 border border-rose-500/35 rounded-xl p-3">
               {coopError}
+            </p>
+          )}
+
+          {sprintVerifiedBanner && (
+            <p className="text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-500/40 rounded-xl p-3 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{sprintVerifiedBanner}</span>
             </p>
           )}
 

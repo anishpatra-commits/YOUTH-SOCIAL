@@ -577,6 +577,7 @@ export async function appendConsentRecord(params: {
 export async function exportTeenDataJson(uid: string): Promise<string> {
   const [
     userSnap,
+    statsSnap,
     sessionsSnap,
     postsSnap,
     achievementsSnap,
@@ -587,6 +588,7 @@ export async function exportTeenDataJson(uid: string): Promise<string> {
     safetySnap,
   ] = await Promise.all([
     getDoc(doc(db, 'users', uid)),
+    getDoc(doc(db, 'user_stats', uid)),
     getDocs(query(collection(db, 'study_sessions'), where('owner_id', '==', uid))),
     getDocs(query(collection(db, 'study_posts'), where('owner_id', '==', uid))),
     getDocs(query(collection(db, 'achievements'), where('owner_id', '==', uid))),
@@ -607,6 +609,7 @@ export async function exportTeenDataJson(uid: string): Promise<string> {
     exported_at: new Date().toISOString(),
     compliance_notice: 'DPDP Act 2023 & COPPA 2025 Teen Data Export (raw uploads excluded per TTL/privacy)',
     profile: userSnap.exists() ? userSnap.data() : null,
+    growth_stats: statsSnap.exists() ? statsSnap.data() : null,
     achievements: serialize(achievementsSnap.docs),
     study_sessions: serialize(sessionsSnap.docs),
     forked_goals: serialize(goalsSnap.docs),
@@ -661,6 +664,12 @@ export async function deleteAllTeenAndParentData(uid: string): Promise<void> {
     for (const d of snap.docs) {
       await deleteDoc(doc(db, colName, d.id));
     }
+  }
+
+  try {
+    await deleteDoc(doc(db, 'user_stats', uid));
+  } catch {
+    // Ignore if stats doc was not yet created
   }
 
   const linkSnap = await getDocs(query(collection(db, 'parent_links'), where('parent_id', '==', uid)));

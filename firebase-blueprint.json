@@ -282,6 +282,46 @@
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["cryptographic_hash", "owner_id", "title", "subject", "verification_level", "quiz_score", "recovery_used", "proof_artifact_svg", "issued_date", "verified_at_date", "created_at"]
+    },
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Server-updated teen growth telemetry, Proof Streak, Rest Shields, 365-day activity heatmap, and Skill Balance breakdown.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "current_proof_streak": { "type": "number" },
+        "best_proof_streak": { "type": "number" },
+        "total_days_committed": { "type": "number" },
+        "consecutive_active_days": { "type": "number" },
+        "rest_shields_available": { "type": "number" },
+        "concepts_mastered_count": { "type": "number" },
+        "bounce_back_recoveries": { "type": "number" },
+        "coop_sprints_completed": { "type": "number" },
+        "projects_shipped": { "type": "number" },
+        "total_ripples": { "type": "number" },
+        "last_active_date": { "type": "string", "maxLength": 10 },
+        "daily_activity": { "type": "object" },
+        "category_counts": { "type": "object" },
+        "counted_event_ids": { "type": "array" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "owner_id", "current_proof_streak", "best_proof_streak", "total_days_committed", "consecutive_active_days", "rest_shields_available", "concepts_mastered_count", "bounce_back_recoveries", "coop_sprints_completed", "projects_shipped", "total_ripples", "last_active_date", "daily_activity", "category_counts", "counted_event_ids", "created_at", "updated_at"]
+    },
+    "CircleMomentum": {
+      "title": "CircleMomentum",
+      "description": "Collective weekly verified proofs counter for a private age-banded Circle (zero individual rankings).",
+      "type": "object",
+      "properties": {
+        "circle_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "week_key": { "type": "string", "minLength": 7, "maxLength": 8, "pattern": "^[0-9]{4}-W[0-9]{2}$" },
+        "weekly_verified_proofs": { "type": "number" },
+        "weekly_goal": { "type": "number" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circle_id", "age_band", "week_key", "weekly_verified_proofs", "weekly_goal", "updated_at"]
     }
   },
   "firestore": {
@@ -300,6 +340,8 @@
     "/projects/{projectId}": { "schema": { "$ref": "#/entities/CircleProject" }, "description": "Circle project updates gated by Decisions API moderation_state." },
     "/coop_rooms/{roomId}": { "schema": { "$ref": "#/entities/CoopRoom" }, "description": "Zero-DM 25-minute Co-Op Focus Rooms." },
     "/consents/{consentId}": { "schema": { "$ref": "#/entities/ConsentRecord" }, "description": "Append-only DPDP & COPPA consent audit log." },
-    "/verified_passports/{hashId}": { "schema": { "$ref": "#/entities/VerifiedPassport" }, "description": "Public hash-only milestone verification lookup with zero PII." }
+    "/verified_passports/{hashId}": { "schema": { "$ref": "#/entities/VerifiedPassport" }, "description": "Public hash-only milestone verification lookup with zero PII." },
+    "/user_stats/{uid}": { "schema": { "$ref": "#/entities/UserStats" }, "description": "Server-updated Proof Streak, Rest Shields, and 365-day activity heatmap." },
+    "/circle_momentum/{circleId}": { "schema": { "$ref": "#/entities/CircleMomentum" }, "description": "Collective weekly Circle momentum counter (no individual rankings)." }
   }
 }

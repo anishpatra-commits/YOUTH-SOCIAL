@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
+  Flame,
   LogOut,
   Moon,
+  Shield,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -20,8 +22,21 @@ import { ConstellationView } from './components/ConstellationView';
 import { CirclesView } from './components/CirclesView';
 import { AdminSafetyQueueView } from './components/AdminSafetyQueueView';
 import { VerifyPassportPage } from './components/VerifyPassportPage';
+import { ProgressStatsView } from './components/ProgressStatsView';
+import {
+  createEmptyUserStats,
+  reconcileUserStats,
+  subscribeToUserStats,
+  type UserStatsDoc,
+} from './lib/statsStorage';
 
-type TeenTab = 'discover' | 'studio' | 'constellation' | 'circles' | 'achievements';
+type TeenTab =
+  | 'discover'
+  | 'studio'
+  | 'progress'
+  | 'constellation'
+  | 'circles'
+  | 'achievements';
 
 interface PreviewStar {
   id: string;
@@ -319,10 +334,12 @@ function HeroObservatoryPreview() {
 }
 
 function WorkspaceShell() {
-  const { user, profile, loading, authError, signInWithGoogle, signOut, switchDemoRole } =
+  const { user, profile, loading, authError, signInWithGoogle, signOut, switchDemoRole, getIdToken } =
     useAuth();
   const { theme, toggleTheme } = useTheme();
   const [teenTab, setTeenTab] = useState<TeenTab>('studio');
+  const [userStats, setUserStats] = useState<UserStatsDoc>(() => createEmptyUserStats('guest'));
+  const reconciledUidRef = useRef<string | null>(null);
   const [verifyHash, setVerifyHash] = useState<string | null>(() =>
     extractVerifyHash(window.location.pathname)
   );
@@ -334,6 +351,22 @@ function WorkspaceShell() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setUserStats(createEmptyUserStats('guest'));
+      reconciledUidRef.current = null;
+      return;
+    }
+
+    const unsub = subscribeToUserStats(user.uid, setUserStats);
+    if (reconciledUidRef.current !== user.uid) {
+      reconciledUidRef.current = user.uid;
+      void reconcileUserStats(getIdToken);
+    }
+
+    return () => unsub();
+  }, [user, getIdToken]);
 
   const navigateToVerifyHash = (hash: string) => {
     window.history.pushState({}, '', `/verify/${hash}`);
@@ -377,16 +410,17 @@ function WorkspaceShell() {
           {user ? (
             <>
               {/* Zone 2: Clean single-line navigation links */}
-              <nav className="hidden lg:flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <nav className="hidden lg:flex items-center gap-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {activeRole === 'teen' ? (
                   <>
                     {(
                       [
                         { id: 'discover', label: 'Discover' },
                         { id: 'studio', label: 'Study Proof' },
-                        { id: 'constellation', label: 'My Constellation' },
+                        { id: 'progress', label: 'Progress' },
+                        { id: 'constellation', label: 'Constellation' },
                         { id: 'circles', label: 'Circles' },
-                        { id: 'achievements', label: 'Achievements' },
+                        { id: 'achievements', label: 'Badges' },
                       ] as Array<{ id: TeenTab; label: string }>
                     ).map((item) => {
                       const active = teenTab === item.id;
@@ -395,7 +429,7 @@ function WorkspaceShell() {
                           key={item.id}
                           type="button"
                           onClick={() => setTeenTab(item.id)}
-                          className={`px-3 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                             active
                               ? 'bg-sky-500/15 dark:bg-sky-400/15 text-[#0E6B76] dark:text-sky-300 border border-sky-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                               : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/[0.06] border border-transparent'
@@ -417,8 +451,39 @@ function WorkspaceShell() {
                 )}
               </nav>
 
-              {/* Zone 3: Theme Toggle + Role Switcher + Sign Out */}
-              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Zone 3: Proof Streak Pill + Theme Toggle + Role Switcher + Sign Out */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeRole !== 'teen') {
+                      void switchDemoRole('teen');
+                    }
+                    setTeenTab('progress');
+                  }}
+                  title="Open My Stats & Proof Streak"
+                  className={`px-2.5 py-1.5 rounded-full border text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                    userStats.current_proof_streak > 0
+                      ? 'bg-amber-500/15 dark:bg-amber-400/15 border-amber-400/45 text-amber-700 dark:text-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110'
+                      : 'glass-subcard text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Flame
+                    className={`w-3.5 h-3.5 ${
+                      userStats.current_proof_streak > 0
+                        ? 'text-amber-500 dark:text-amber-400'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="tabular-nums">{userStats.current_proof_streak}d</span>
+                  {userStats.rest_shields_available > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-[#0E6B76] dark:text-sky-300 pl-1 border-l border-slate-300/60 dark:border-white/15">
+                      <Shield className="w-3 h-3" />
+                      <span>{userStats.rest_shields_available}</span>
+                    </span>
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -453,7 +518,7 @@ function WorkspaceShell() {
                   <button
                     type="button"
                     onClick={() => switchDemoRole('teen')}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeRole === 'teen'
                         ? 'bg-white dark:bg-sky-500/20 text-[#0E6B76] dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
@@ -464,7 +529,7 @@ function WorkspaceShell() {
                   <button
                     type="button"
                     onClick={() => switchDemoRole('parent')}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeRole === 'parent'
                         ? 'bg-white dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-sm border border-slate-200/80 dark:border-amber-400/35'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
@@ -475,7 +540,7 @@ function WorkspaceShell() {
                   <button
                     type="button"
                     onClick={() => switchDemoRole('admin')}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       activeRole === 'admin'
                         ? 'bg-white dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-200 shadow-sm border border-slate-200/80 dark:border-indigo-400/35'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
@@ -488,10 +553,10 @@ function WorkspaceShell() {
                 <button
                   type="button"
                   onClick={signOut}
-                  className="px-3 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-2.5 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sign Out</span>
+                  <span className="hidden xl:inline">Sign Out</span>
                 </button>
               </div>
             </>
@@ -610,9 +675,10 @@ function WorkspaceShell() {
                   [
                     { id: 'discover', label: 'Discover' },
                     { id: 'studio', label: 'Study Proof' },
+                    { id: 'progress', label: 'Progress' },
                     { id: 'constellation', label: 'Constellation' },
                     { id: 'circles', label: 'Circles' },
-                    { id: 'achievements', label: 'Achievements' },
+                    { id: 'achievements', label: 'Badges' },
                   ] as Array<{ id: TeenTab; label: string }>
                 ).map((item) => (
                   <button
@@ -669,6 +735,12 @@ function WorkspaceShell() {
               ) : teenTab === 'studio' ? (
                 <StudyProofStudio
                   onOpenConstellation={() => setTeenTab('constellation')}
+                />
+              ) : teenTab === 'progress' ? (
+                <ProgressStatsView
+                  stats={userStats}
+                  onGoToStudyProof={() => setTeenTab('studio')}
+                  onGoToCircles={() => setTeenTab('circles')}
                 />
               ) : teenTab === 'constellation' ? (
                 <ConstellationView

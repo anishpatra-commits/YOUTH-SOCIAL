@@ -18,6 +18,11 @@ import {
   moderateCircleProjectPost,
   runSafetyShield,
 } from './src/server/geminiService.ts';
+import {
+  reconcileAndGetUserStats,
+  recordVerifiedProofEvent,
+  syncUserPortfolioStats,
+} from './src/server/statsService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +49,7 @@ const firebaseConfig = loadFirebaseConfig();
 interface VerifiedAuthUser {
   uid: string;
   emailVerified: boolean;
+  idToken: string;
 }
 
 async function verifyFirebaseBearerToken(authHeader: string | undefined): Promise<VerifiedAuthUser> {
@@ -82,6 +88,7 @@ async function verifyFirebaseBearerToken(authHeader: string | undefined): Promis
   return {
     uid: user.localId,
     emailVerified: Boolean(user.emailVerified),
+    idToken,
   };
 }
 
@@ -285,6 +292,29 @@ async function startServer() {
         is_recovery: Boolean(is_recovery),
       });
 
+      if (result.mastery_state === 'demonstrated') {
+        const distinctConceptCount = new Set(
+          questions
+            .map((q) =>
+              typeof q === 'object' && q !== null && typeof (q as { concept_tag?: unknown }).concept_tag === 'string'
+                ? (q as { concept_tag: string }).concept_tag.trim()
+                : ''
+            )
+            .filter(Boolean)
+        ).size;
+        await recordVerifiedProofEvent({
+          idToken: authUser.idToken,
+          uid: authUser.uid,
+          eventType: 'quiz',
+          eventId: `quiz_${assessment_id}`,
+          isRecovery: Boolean(is_recovery),
+          sessionId: assessment_id,
+          conceptsMasteredDelta: distinctConceptCount,
+        }).catch((err) => {
+          console.error('Non-blocking quiz streak sync error:', err);
+        });
+      }
+
       res.json(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to grade Study Proof quiz.';
@@ -340,6 +370,19 @@ async function startServer() {
         concept_tags: cleanTags.length > 0 ? cleanTags : [curriculum_topic.trim().slice(0, 80)],
         transcript_turns: cleanTurns,
       });
+
+      if (result.mastery_state === 'demonstrated') {
+        await recordVerifiedProofEvent({
+          idToken: authUser.idToken,
+          uid: authUser.uid,
+          eventType: 'live_oral',
+          eventId: `oral_${session_id}`,
+          sessionId: session_id,
+          conceptsMasteredDelta: result.mastered_tags.length || cleanTags.length,
+        }).catch((err) => {
+          console.error('Non-blocking oral streak sync error:', err);
+        });
+      }
 
       res.json(result);
     } catch (error) {
@@ -666,6 +709,108 @@ async function startServer() {
       const message =
         error instanceof Error ? error.message : 'Failed to generate dinner-table starters.';
       const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/stats/reconcile', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const stats = await reconcileAndGetUserStats({
+        idToken: authUser.idToken,
+        uid: authUser.uid,
+      });
+      res.json({ stats });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to reconcile stats.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/stats/sync-portfolio', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const stats = await syncUserPortfolioStats({
+        idToken: authUser.idToken,
+        uid: authUser.uid,
+      });
+      res.json({ stats });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to sync portfolio stats.';
+      const status = message.startsWith('UNAUTHORIZED') ? 401 : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/stats/coop-sprint-complete', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const { room_id, circle_id } = req.body as {
+        room_id?: unknown;
+        circle_id?: unknown;
+      };
+      if (typeof room_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(room_id)) {
+        res.status(400).json({ error: 'Valid room_id is required.' });
+        return;
+      }
+      const cleanCircleId =
+        typeof circle_id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(circle_id)
+          ? circle_id
+          : undefined;
+
+      const out = await recordVerifiedProofEvent({
+        idToken: authUser.idToken,
+        uid: authUser.uid,
+        eventType: 'coop_sprint',
+        eventId: `coop_${room_id}`,
+        coopRoomId: room_id,
+        circleId: cleanCircleId,
+      });
+      res.json(out);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to verify Co-Op sprint.';
+      const status = message.startsWith('UNAUTHORIZED')
+        ? 401
+        : message.startsWith('FORBIDDEN')
+        ? 403
+        : message.startsWith('PRECONDITION_FAILED')
+        ? 409
+        : message.startsWith('BAD_REQUEST')
+        ? 400
+        : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/stats/parent-verified', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const { achievement_id } = req.body as { achievement_id?: unknown };
+      if (typeof achievement_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(achievement_id)) {
+        res.status(400).json({ error: 'Valid achievement_id is required.' });
+        return;
+      }
+
+      const out = await recordVerifiedProofEvent({
+        idToken: authUser.idToken,
+        uid: authUser.uid,
+        eventType: 'parent_verified',
+        eventId: `parent_${achievement_id}`,
+        achievementId: achievement_id,
+      });
+      res.json(out);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to verify parent milestone stat.';
+      const status = message.startsWith('UNAUTHORIZED')
+        ? 401
+        : message.startsWith('FORBIDDEN')
+        ? 403
+        : message.startsWith('PRECONDITION_FAILED')
+        ? 409
+        : message.startsWith('BAD_REQUEST')
+        ? 400
+        : 500;
       res.status(status).json({ error: message });
     }
   });

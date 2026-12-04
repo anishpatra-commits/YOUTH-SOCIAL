@@ -30,7 +30,14 @@ import {
   type CircleProjectDoc,
   type ConsentRecordDoc,
 } from '../lib/sprint3Storage';
+import {
+  createEmptyUserStats,
+  notifyParentVerifiedStat,
+  subscribeToUserStats,
+  type UserStatsDoc,
+} from '../lib/statsStorage';
 import { ProofCrestSvg } from './ProofCrestSvg';
+import { ProofHeatmap } from './ProofHeatmap';
 
 interface StarterItem {
   topic: string;
@@ -65,6 +72,7 @@ export function ParentInboxView() {
   const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingData, setDeletingData] = useState(false);
+  const [userStats, setUserStats] = useState<UserStatsDoc>(() => createEmptyUserStats('guest'));
 
   useEffect(() => {
     if (!user) return;
@@ -153,6 +161,8 @@ export function ParentInboxView() {
       (error) => handleFirestoreError(error, OperationType.LIST, 'consents')
     );
 
+    const unsubStats = subscribeToUserStats(user.uid, setUserStats);
+
     return () => {
       unsubAch();
       unsubSafety();
@@ -162,6 +172,7 @@ export function ParentInboxView() {
       unsubPosts();
       unsubProjects();
       unsubConsents();
+      unsubStats();
     };
   }, [user]);
 
@@ -229,6 +240,11 @@ export function ParentInboxView() {
         proofArtifactSvg: proofSvg,
         cryptographicHash: nextHash,
         achievement: ach,
+      });
+
+      void notifyParentVerifiedStat({
+        getIdToken,
+        achievementId: ach.id,
       });
     } finally {
       setApprovingId(null);
@@ -398,7 +414,16 @@ export function ParentInboxView() {
         </div>
 
         {/* Digest Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="p-4 rounded-2xl glass-subcard">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Days Committed</p>
+            <p className="mt-1 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+              {userStats.total_days_committed}d
+            </p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+              {userStats.current_proof_streak}d streak · {userStats.rest_shields_available} shields
+            </p>
+          </div>
           <div className="p-4 rounded-2xl glass-subcard">
             <p className="text-xs text-slate-500 dark:text-slate-400">Mastered Concepts</p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#0E6B76] dark:text-sky-400 tabular-nums">
@@ -416,7 +441,7 @@ export function ParentInboxView() {
           <div className="p-4 rounded-2xl glass-subcard">
             <p className="text-xs text-slate-500 dark:text-slate-400">Recovery Wins</p>
             <p className="mt-1 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {recoveryWinsCount}
+              {Math.max(recoveryWinsCount, userStats.bounce_back_recoveries)}
             </p>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Persisted on hard topics</p>
           </div>
@@ -427,6 +452,24 @@ export function ParentInboxView() {
             </p>
             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">PII / kindness protections</p>
           </div>
+        </div>
+
+        {/* Mirrored Commitment Heatmap (Privacy-Safe: No raw notes or quiz drafts) */}
+        <div className="glass-subcard rounded-2xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Commitment Heatmap (Privacy-Safe Mirror)
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Shows verified study days and Rest-Shielded days without exposing raw notes or missed question details.
+              </p>
+            </div>
+            <span className="font-mono text-xs text-[#0E6B76] dark:text-sky-300 tabular-nums">
+              Best streak: {userStats.best_proof_streak}d
+            </span>
+          </div>
+          <ProofHeatmap dailyActivity={userStats.daily_activity} privacySafe={true} compact={true} />
         </div>
 
         {/* Distinct Color Indicators: Slate (Reported) / Cyan (AI-Demonstrated) / Warm Amber (Parent-Verified) */}

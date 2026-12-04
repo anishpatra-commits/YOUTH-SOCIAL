@@ -780,5 +780,127 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'proof_artifact_svg', 'verified_at_date']);
       allow delete: if isSignedIn() && isValidSha256(hashId) && isDemoParent() && existing().owner_id == request.auth.uid;
     }
+
+    // Growth Stats & Proof Streak Validators
+    function isValidUserStats(data) {
+      return data.keys().hasAll([
+          'uid', 'owner_id', 'current_proof_streak', 'best_proof_streak',
+          'total_days_committed', 'consecutive_active_days', 'rest_shields_available',
+          'concepts_mastered_count', 'bounce_back_recoveries', 'coop_sprints_completed',
+          'projects_shipped', 'total_ripples', 'last_active_date', 'daily_activity',
+          'category_counts', 'counted_event_ids', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'owner_id', 'current_proof_streak', 'best_proof_streak',
+          'total_days_committed', 'consecutive_active_days', 'rest_shields_available',
+          'concepts_mastered_count', 'bounce_back_recoveries', 'coop_sprints_completed',
+          'projects_shipped', 'total_ripples', 'last_active_date', 'daily_activity',
+          'category_counts', 'counted_event_ids', 'created_at', 'updated_at'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.owner_id)
+        && data.uid == request.auth.uid
+        && data.owner_id == request.auth.uid
+        && data.current_proof_streak is number && data.current_proof_streak >= 0 && data.current_proof_streak <= 100000
+        && data.best_proof_streak is number && data.best_proof_streak >= 0 && data.best_proof_streak <= 100000
+        && data.total_days_committed is number && data.total_days_committed >= 0 && data.total_days_committed <= 100000
+        && data.consecutive_active_days is number && data.consecutive_active_days >= 0 && data.consecutive_active_days <= 100000
+        && data.rest_shields_available is number && data.rest_shields_available >= 0 && data.rest_shields_available <= 2
+        && data.concepts_mastered_count is number && data.concepts_mastered_count >= 0 && data.concepts_mastered_count <= 100000
+        && data.bounce_back_recoveries is number && data.bounce_back_recoveries >= 0 && data.bounce_back_recoveries <= 100000
+        && data.coop_sprints_completed is number && data.coop_sprints_completed >= 0 && data.coop_sprints_completed <= 100000
+        && data.projects_shipped is number && data.projects_shipped >= 0 && data.projects_shipped <= 100000
+        && data.total_ripples is number && data.total_ripples >= 0 && data.total_ripples <= 1000000
+        && data.last_active_date is string
+        && (data.last_active_date == '' || (data.last_active_date.size() == 10 && data.last_active_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && data.daily_activity is map
+        && data.daily_activity.keys().size() <= 380
+        && data.category_counts is map
+        && data.category_counts.keys().hasAll(['Learning', 'Creation', 'Practice', 'Resilience', 'Exploration'])
+        && data.category_counts.keys().hasOnly(['Learning', 'Creation', 'Practice', 'Resilience', 'Exploration'])
+        && data.category_counts.Learning is number && data.category_counts.Learning >= 0 && data.category_counts.Learning <= 100000
+        && data.category_counts.Creation is number && data.category_counts.Creation >= 0 && data.category_counts.Creation <= 100000
+        && data.category_counts.Practice is number && data.category_counts.Practice >= 0 && data.category_counts.Practice <= 100000
+        && data.category_counts.Resilience is number && data.category_counts.Resilience >= 0 && data.category_counts.Resilience <= 100000
+        && data.category_counts.Exploration is number && data.category_counts.Exploration >= 0 && data.category_counts.Exploration <= 100000
+        && data.counted_event_ids is list
+        && data.counted_event_ids.size() <= 100
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidCircleMomentum(data) {
+      return data.keys().hasAll(['circle_id', 'age_band', 'week_key', 'weekly_verified_proofs', 'weekly_goal', 'updated_at'])
+        && data.keys().hasOnly(['circle_id', 'age_band', 'week_key', 'weekly_verified_proofs', 'weekly_goal', 'updated_at'])
+        && isValidId(data.circle_id)
+        && data.age_band in ['14-15', '16-17']
+        && data.week_key is string && data.week_key.size() >= 7 && data.week_key.size() <= 8 && data.week_key.matches('^[0-9]{4}-W[0-9]{2}$')
+        && data.weekly_verified_proofs is number && data.weekly_verified_proofs >= 0 && data.weekly_verified_proofs <= 100000
+        && data.weekly_goal is number && data.weekly_goal >= 1 && data.weekly_goal <= 10000
+        && data.updated_at is timestamp;
+    }
+
+    // Growth Stats & Proof Streak (strict +1 monotonicity bounds, zero enumeration)
+    match /user_stats/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserStats(incoming())
+        && incoming().current_proof_streak <= 1
+        && incoming().best_proof_streak == incoming().current_proof_streak
+        && incoming().total_days_committed <= 1
+        && incoming().consecutive_active_days == incoming().current_proof_streak
+        && incoming().rest_shields_available == 0
+        && incoming().bounce_back_recoveries <= 1
+        && incoming().coop_sprints_completed <= 1
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserStats(incoming())
+        && incoming().uid == existing().uid
+        && incoming().owner_id == existing().owner_id
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && incoming().current_proof_streak <= existing().current_proof_streak + 1
+        && incoming().best_proof_streak >= existing().best_proof_streak
+        && incoming().best_proof_streak <= existing().best_proof_streak + 1
+        && incoming().total_days_committed >= existing().total_days_committed
+        && incoming().total_days_committed <= existing().total_days_committed + 1
+        && incoming().rest_shields_available <= existing().rest_shields_available + 1
+        && incoming().bounce_back_recoveries >= existing().bounce_back_recoveries
+        && incoming().bounce_back_recoveries <= existing().bounce_back_recoveries + 1
+        && incoming().coop_sprints_completed >= existing().coop_sprints_completed
+        && incoming().coop_sprints_completed <= existing().coop_sprints_completed + 1;
+      allow delete: if isSignedIn() && isValidId(uid) && isDemoParent() && request.auth.uid == uid;
+    }
+
+    // Collective Weekly Circle Momentum (zero individual rankings or UIDs)
+    match /circle_momentum/{circleId} {
+      allow get: if isSignedIn() && isValidId(circleId);
+      allow list: if isSignedIn() && existing().weekly_goal >= 1;
+      allow create: if isSignedIn()
+        && isValidId(circleId)
+        && circleId == incoming().circle_id
+        && isValidCircleMomentum(incoming())
+        && incoming().weekly_verified_proofs <= 1
+        && incoming().updated_at == request.time;
+      allow update: if isSignedIn()
+        && isValidId(circleId)
+        && isValidCircleMomentum(incoming())
+        && incoming().circle_id == existing().circle_id
+        && incoming().age_band == existing().age_band
+        && incoming().updated_at == request.time
+        && (
+          (incoming().week_key == existing().week_key
+            && incoming().weekly_verified_proofs == existing().weekly_verified_proofs + 1)
+          || (incoming().week_key != existing().week_key
+            && incoming().weekly_verified_proofs == 1)
+        );
+      allow delete: if false;
+    }
   }
 }

@@ -27,6 +27,7 @@ import {
   type DifficultyTier,
 } from '../lib/studyStorage';
 import { syncMasteredKnowledgeNodes } from '../lib/sprint2Storage';
+import { syncPortfolioStats } from '../lib/statsStorage';
 import { LiveOralDefenseModal, type OralDefenseCompletion } from './LiveOralDefenseModal';
 import { ProofCrestSvg } from './ProofCrestSvg';
 
@@ -377,6 +378,7 @@ export function StudyProofStudio({
               masteryScore: Math.max(0.75, result.score / 100),
               embeddedConcepts: embedData.embeddings,
             });
+            void syncPortfolioStats(getIdToken);
             setConstellationStatus(
               `Added ${syncRes.createdOrUpdated} star${syncRes.createdOrUpdated === 1 ? '' : 's'} to My Constellation${
                 syncRes.linksCreated > 0

@@ -30,6 +30,8 @@ const securityChecks = [
   { name: '20. Teen role blocked from editing projects.moderation_state directly', pattern: /isDemoAdmin\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['moderation_state', 'reviewed_at', 'updated_at'\]\)/ },
   { name: '21. Co-Op Focus Room strictly enforces max 4 participants and enum statuses', pattern: /data\.max_capacity == 4[\s\S]*status_tag in \['Deep Work'/ },
   { name: '22. Public verified_passports disables list enumeration and allows get by SHA-256 hash', pattern: /match \/verified_passports\/\{hashId\}[\s\S]*allow get: if isValidSha256\(hashId\);[\s\S]*allow list: if false;/ },
+  { name: '23. UserStats blocks list enumeration and caps streak/shield increments to +1', pattern: /match \/user_stats\/\{uid\}[\s\S]*allow list: if false;[\s\S]*incoming\(\)\.current_proof_streak <= existing\(\)\.current_proof_streak \+ 1/ },
+  { name: '24. CircleMomentum restricts increments to +1 per verified week action with no UID fields', pattern: /match \/circle_momentum\/\{circleId\}[\s\S]*incoming\(\)\.weekly_verified_proofs == existing\(\)\.weekly_verified_proofs \+ 1/ },
 ];
 
 for (const check of securityChecks) {

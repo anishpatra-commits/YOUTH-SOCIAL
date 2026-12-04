@@ -18,6 +18,7 @@ import {
   type DifficultyTier,
 } from '../lib/studyStorage';
 import { syncMasteredKnowledgeNodes } from '../lib/sprint2Storage';
+import { syncPortfolioStats } from '../lib/statsStorage';
 
 export interface OralDefenseCompletion {
   score: number;
@@ -342,6 +343,7 @@ export function LiveOralDefenseModal({
               masteryScore: Math.max(0.75, gradeData.score / 100),
               embeddedConcepts: embedData.embeddings,
             });
+            void syncPortfolioStats(getIdToken);
             constellationMessage = `Added ${syncRes.createdOrUpdated} star${
               syncRes.createdOrUpdated === 1 ? '' : 's'
             } to My Constellation${
