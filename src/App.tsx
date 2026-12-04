@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Award,
   CheckCircle2,
@@ -14,6 +15,9 @@ import {
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { DynamicWallpaper, type WallpaperMood } from './components/DynamicWallpaper';
+import { LiquidGlassSurface } from './components/LiquidGlassSurface';
+import { FluidCloudCapsule } from './components/FluidCloudCapsule';
 import { StudyProofStudio } from './components/StudyProofStudio';
 import { TeenAchievementsPanel } from './components/TeenAchievementsPanel';
 import { ParentInboxView } from './components/ParentInboxView';
@@ -58,9 +62,9 @@ const HERO_PREVIEW_STARS: PreviewStar[] = [
     id: 'light',
     label: 'Light Reactions',
     domain: 'Biology',
-    x: 92,
-    y: 78,
-    mastery: '96% · 90s Oral Defense',
+    x: 88,
+    y: 72,
+    mastery: '96% · 90s Voice',
     status: 'fresh',
     peers: ['calvin', 'atp'],
   },
@@ -69,7 +73,7 @@ const HERO_PREVIEW_STARS: PreviewStar[] = [
     label: 'Calvin Cycle',
     domain: 'Biology',
     x: 204,
-    y: 58,
+    y: 52,
     mastery: '92% · Grounded Quiz',
     status: 'fresh',
     peers: ['light', 'atp', 'carbon'],
@@ -79,8 +83,8 @@ const HERO_PREVIEW_STARS: PreviewStar[] = [
     label: 'ATP Synthase',
     domain: 'Biochemistry',
     x: 158,
-    y: 146,
-    mastery: '89% · Connected Node',
+    y: 138,
+    mastery: '89% · Linked Node',
     status: 'fresh',
     peers: ['light', 'calvin', 'optics'],
   },
@@ -89,8 +93,8 @@ const HERO_PREVIEW_STARS: PreviewStar[] = [
     label: 'RuBisCO Fixation',
     domain: 'Biology',
     x: 288,
-    y: 108,
-    mastery: 'Needs 2-Min Refresh',
+    y: 102,
+    mastery: 'Needs 2m Refresh',
     status: 'refresh',
     peers: ['calvin'],
   },
@@ -98,240 +102,307 @@ const HERO_PREVIEW_STARS: PreviewStar[] = [
     id: 'optics',
     label: 'Photon Absorption',
     domain: 'Physics',
-    x: 68,
-    y: 162,
-    mastery: '94% · Cross-Subject Link',
+    x: 64,
+    y: 154,
+    mastery: '94% · Cross-Subject',
     status: 'fresh',
     peers: ['atp'],
   },
 ];
+
+// Deterministic miniature 7x16 proof grid cluster for the hero showcase
+const HERO_PROOF_TILES: Array<0 | 1 | 2 | 3 | 4 | 's'> = [
+  1, 2, 0, 3, 2, 1, 0, 2, 3, 4, 2, 1, 3, 2, 4, 3,
+  2, 3, 1, 2, 3, 0, 2, 3, 4, 3, 2, 's', 2, 3, 4, 4,
+  0, 1, 2, 3, 4, 2, 1, 2, 3, 2, 1, 2, 3, 4, 3, 2,
+  1, 2, 3, 1, 2, 3, 4, 2, 1, 2, 3, 4, 3, 2, 1, 3,
+  2, 0, 1, 2, 3, 2, 1, 0, 2, 3, 4, 3, 2, 1, 2, 4,
+];
+
+function tileClassName(val: 0 | 1 | 2 | 3 | 4 | 's'): string {
+  if (val === 's') {
+    return 'bg-slate-300/60 dark:bg-slate-300/35 border-slate-300/80 dark:border-slate-200/50';
+  }
+  if (val === 4) {
+    return 'bg-amber-400 border-amber-300/90 shadow-[0_0_10px_rgba(245,158,11,0.5)]';
+  }
+  if (val === 3) {
+    return 'bg-cyan-400 border-cyan-300/85 shadow-[0_0_9px_rgba(6,182,212,0.45)]';
+  }
+  if (val === 2) {
+    return 'bg-teal-400/75 border-teal-300/60';
+  }
+  if (val === 1) {
+    return 'bg-teal-500/35 border-teal-400/40';
+  }
+  return 'bg-slate-200/70 dark:bg-white/[0.06] border-slate-300/50 dark:border-white/10';
+}
 
 function extractVerifyHash(pathname: string): string | null {
   const match = /^\/verify\/([a-zA-Z0-9_-]+)\/?$/.exec(pathname.trim());
   return match ? match[1] : null;
 }
 
-function AmbientAuroraLayer() {
-  return (
-    <div
-      aria-hidden="true"
-      className="fixed inset-0 overflow-hidden pointer-events-none z-0 print-hidden"
-    >
-      {/* Base Observatory gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#F4F7FB] via-[#EDF4FB] to-[#F8FAFC] dark:from-[#060913] dark:via-[#080E1E] dark:to-[#0B1120] transition-colors duration-300" />
-
-      {/* Top-left Deep Teal / Cyan Aurora Orb */}
-      <div className="aurora-orb-a absolute -top-28 -left-24 w-[36rem] h-[36rem] rounded-full bg-[#0EA5E9]/14 dark:bg-[#0E6B76]/35 blur-[120px]" />
-
-      {/* Right-center Electric Cyan Aurora Orb */}
-      <div className="aurora-orb-b absolute top-1/4 -right-28 w-[34rem] h-[34rem] rounded-full bg-[#38BDF8]/16 dark:bg-[#0EA5E9]/22 blur-[130px]" />
-
-      {/* Bottom Soft Violet / Amber Aurora Orb */}
-      <div className="aurora-orb-c absolute -bottom-32 left-1/3 w-[32rem] h-[32rem] rounded-full bg-amber-400/12 dark:bg-violet-600/18 blur-[135px]" />
-
-      {/* Subtle Ambient Warm Amber Accent Orb */}
-      <div className="aurora-orb-a absolute bottom-12 right-1/4 w-[22rem] h-[22rem] rounded-full bg-teal-400/10 dark:bg-amber-500/10 blur-[120px]" />
-    </div>
-  );
-}
-
-function HeroObservatoryPreview() {
+function HeroShowcaseStack() {
   const [activeStarId, setActiveStarId] = useState<string>('calvin');
   const activeStar =
     HERO_PREVIEW_STARS.find((s) => s.id === activeStarId) ?? HERO_PREVIEW_STARS[1];
 
-  const starById = new Map(HERO_PREVIEW_STARS.map((s) => [s.id, s]));
-  const edges: Array<[PreviewStar, PreviewStar]> = [];
-  const seen = new Set<string>();
-  for (const star of HERO_PREVIEW_STARS) {
-    for (const peerId of star.peers) {
-      const peer = starById.get(peerId);
-      if (!peer) continue;
-      const key = [star.id, peer.id].sort().join('-');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      edges.push([star, peer]);
+  const starById = useMemo(
+    () => new Map(HERO_PREVIEW_STARS.map((s) => [s.id, s])),
+    []
+  );
+
+  const edges = useMemo(() => {
+    const list: Array<[PreviewStar, PreviewStar]> = [];
+    const seen = new Set<string>();
+    for (const star of HERO_PREVIEW_STARS) {
+      for (const peerId of star.peers) {
+        const peer = starById.get(peerId);
+        if (!peer) continue;
+        const key = [star.id, peer.id].sort().join('-');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push([star, peer]);
+      }
     }
-  }
+    return list;
+  }, [starById]);
 
   return (
-    <div className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5 relative overflow-hidden">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0E6B76] dark:text-sky-400">
-            Interactive Preview · Observatory
-          </p>
-          <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
-            Constellation &amp; Proof Artifact
-          </h2>
-        </div>
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-sky-500/12 text-[#0E6B76] dark:text-sky-300 border border-sky-500/25">
-          sim &gt; 0.78
-        </span>
-      </div>
-
-      {/* Live Miniature Constellation Canvas */}
-      <div className="rounded-2xl bg-[#070C1A] border border-slate-800/80 dark:border-white/15 p-3 shadow-inner">
-        <svg
-          viewBox="0 0 360 205"
-          role="img"
-          aria-label="Interactive miniature constellation preview"
-          className="w-full h-44 select-none"
-        >
-          <defs>
-            <radialGradient id="heroStarGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.65" />
-              <stop offset="65%" stopColor="#0EA5E9" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
-          <g opacity="0.16" stroke="#94A3B8" fill="none" strokeWidth="1">
-            <circle cx="180" cy="104" r="56" strokeDasharray="3 4" />
-            <circle cx="180" cy="104" r="98" strokeDasharray="3 5" />
-          </g>
-
-          {edges.map(([a, b]) => {
-            const highlighted = a.id === activeStar.id || b.id === activeStar.id;
-            return (
-              <line
-                key={`${a.id}-${b.id}`}
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                stroke={highlighted ? '#38BDF8' : '#334155'}
-                strokeWidth={highlighted ? 2 : 1.2}
-                strokeOpacity={highlighted ? 0.95 : 0.7}
-              />
-            );
-          })}
-
-          {HERO_PREVIEW_STARS.map((star) => {
-            const isSelected = star.id === activeStar.id;
-            const isFresh = star.status === 'fresh';
-            return (
-              <g
-                key={star.id}
-                transform={`translate(${star.x}, ${star.y})`}
-                onClick={() => setActiveStarId(star.id)}
-                onMouseEnter={() => setActiveStarId(star.id)}
-                className="cursor-pointer"
-              >
-                {isFresh ? (
-                  <circle
-                    r={isSelected ? 22 : 16}
-                    fill="url(#heroStarGlow)"
-                    className="observatory-star-pulse"
-                  />
-                ) : (
-                  <circle
-                    r={isSelected ? 16 : 12}
-                    fill="none"
-                    stroke="#F59E0B"
-                    strokeOpacity="0.6"
-                    strokeDasharray="3 3"
-                    strokeWidth="1.2"
-                  />
-                )}
-                {isSelected && (
-                  <circle
-                    r="10.5"
-                    fill="none"
-                    stroke="#F8FAFC"
-                    strokeWidth="1.2"
-                    strokeOpacity="0.85"
-                  />
-                )}
-                <circle
-                  r={isSelected ? 5.5 : 4.5}
-                  fill={isFresh ? '#0EA5E9' : '#94A3B8'}
-                  stroke={isFresh ? '#E0F2FE' : '#F59E0B'}
-                  strokeWidth="1.4"
-                />
-                <text
-                  y="17"
-                  textAnchor="middle"
-                  fill={isFresh ? '#E2E8F0' : '#94A3B8'}
-                  fontSize="9.5"
-                  fontWeight={isSelected ? '600' : '500'}
-                >
-                  {star.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-
-        <div className="mt-1 px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-medium text-sky-200 truncate">
-            {activeStar.domain} · {activeStar.label}
+    <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
+      {/* Card 1: Interactive Mini Knowledge Constellation */}
+      <LiquidGlassSurface
+        variant="card"
+        hoverTiltMax={5}
+        pressTiltMax={8}
+        pressable
+        className="p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold text-[#0E6B76] dark:text-cyan-300">
+              Interactive Knowledge Constellation
+            </p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
+              Verified Concept Graph
+            </h2>
+          </div>
+          <span className="font-mono text-[11px] font-semibold text-[#0E6B76] dark:text-cyan-300 tabular-nums">
+            sim &gt; 0.78
           </span>
-          <span
-            className={`font-mono shrink-0 ${
-              activeStar.status === 'refresh' ? 'text-amber-300' : 'text-emerald-300'
-            }`}
+        </div>
+
+        <div className="rounded-[20px] bg-[#060914] border border-white/12 p-3 shadow-inner">
+          <svg
+            viewBox="0 0 360 185"
+            role="img"
+            aria-label="Interactive miniature knowledge constellation"
+            className="w-full h-40 select-none"
           >
-            {activeStar.mastery}
-          </span>
-        </div>
-      </div>
+            <defs>
+              <radialGradient id="heroStarGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.72" />
+                <stop offset="65%" stopColor="#3B82F6" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
+              </radialGradient>
+            </defs>
 
-      {/* Collectible Bespoke SVG Crest Preview */}
-      <div className="glass-subcard rounded-2xl p-4 flex items-center gap-4">
-        <div className="shimmer-crest-frame shrink-0">
-          <div className="w-16 h-16 rounded-[14px] bg-[#070C1A] flex items-center justify-center overflow-hidden">
-            <svg
-              viewBox="0 0 120 120"
-              role="img"
-              aria-label="Sample bespoke ProofCraft geometric crest"
-              className="w-full h-full"
-            >
-              <defs>
-                <linearGradient id="crestGradHero" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#38BDF8" />
-                  <stop offset="55%" stopColor="#0E6B76" />
-                  <stop offset="100%" stopColor="#F59E0B" />
-                </linearGradient>
-              </defs>
-              <polygon
-                points="60,12 102,36 102,84 60,108 18,84 18,36"
-                fill="none"
-                stroke="url(#crestGradHero)"
-                strokeWidth="2.5"
-              />
-              <circle cx="60" cy="60" r="24" fill="none" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 3" />
-              <circle cx="60" cy="36" r="4.2" fill="#38BDF8" />
-              <circle cx="80" cy="70" r="4.2" fill="#F59E0B" />
-              <circle cx="40" cy="70" r="4.2" fill="#10B981" />
-              <line x1="60" y1="36" x2="80" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
-              <line x1="80" y1="70" x2="40" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
-              <line x1="40" y1="70" x2="60" y2="36" stroke="#94A3B8" strokeWidth="1.5" />
-            </svg>
-          </div>
-        </div>
+            <g opacity="0.18" stroke="#94A3B8" fill="none" strokeWidth="1">
+              <circle cx="180" cy="96" r="52" strokeDasharray="3 4" />
+              <circle cx="180" cy="96" r="94" strokeDasharray="3 5" />
+            </g>
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2 text-[11px] font-semibold">
-            <span className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-              <Award className="w-3.5 h-3.5" />
-              <span>Parent-Verified</span>
+            {edges.map(([a, b]) => {
+              const highlighted = a.id === activeStar.id || b.id === activeStar.id;
+              return (
+                <line
+                  key={`${a.id}-${b.id}`}
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  stroke={highlighted ? '#22D3EE' : '#334155'}
+                  strokeWidth={highlighted ? 2.2 : 1.2}
+                  strokeOpacity={highlighted ? 0.95 : 0.72}
+                />
+              );
+            })}
+
+            {HERO_PREVIEW_STARS.map((star) => {
+              const isSelected = star.id === activeStar.id;
+              const isFresh = star.status === 'fresh';
+              return (
+                <g
+                  key={star.id}
+                  transform={`translate(${star.x}, ${star.y})`}
+                  onClick={() => setActiveStarId(star.id)}
+                  onMouseEnter={() => setActiveStarId(star.id)}
+                  className="cursor-pointer"
+                >
+                  {isFresh ? (
+                    <circle
+                      r={isSelected ? 22 : 16}
+                      fill="url(#heroStarGlow)"
+                      className="observatory-star-pulse"
+                    />
+                  ) : (
+                    <circle
+                      r={isSelected ? 16 : 12}
+                      fill="none"
+                      stroke="#F59E0B"
+                      strokeOpacity="0.65"
+                      strokeDasharray="3 3"
+                      strokeWidth="1.2"
+                    />
+                  )}
+                  {isSelected && (
+                    <circle
+                      r="10.5"
+                      fill="none"
+                      stroke="#F8FAFC"
+                      strokeWidth="1.2"
+                      strokeOpacity="0.88"
+                    />
+                  )}
+                  <circle
+                    r={isSelected ? 5.5 : 4.5}
+                    fill={isFresh ? '#06B6D4' : '#94A3B8'}
+                    stroke={isFresh ? '#E0F2FE' : '#F59E0B'}
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    y="17"
+                    textAnchor="middle"
+                    fill={isFresh ? '#F1F5F9' : '#94A3B8'}
+                    fontSize="9.5"
+                    fontWeight={isSelected ? '600' : '500'}
+                  >
+                    {star.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          <div className="mt-1 px-3 py-2 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-medium text-cyan-200 truncate">
+              {activeStar.domain} · {activeStar.label}
             </span>
-            <span className="text-slate-400">·</span>
-            <span className="text-[#0E6B76] dark:text-sky-300 font-mono">96%</span>
+            <span
+              className={`font-mono shrink-0 tabular-nums ${
+                activeStar.status === 'refresh' ? 'text-amber-300' : 'text-emerald-300'
+              }`}
+            >
+              {activeStar.mastery}
+            </span>
           </div>
-          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-            Photosynthesis &amp; Cellular Energy
-          </p>
-          <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            SHA-256 · 8a4f9c2e17b043d1…
-          </p>
         </div>
-      </div>
+      </LiquidGlassSurface>
 
-      <div className="pt-1 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <span>Protected by sub-second Safety Shield · Minor privacy enforced</span>
+      {/* Bottom Stacked Row: Proof Grid Cluster + Iridescent Proof Artifact */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Card 2: 365-Day Proof Grid Tile Cluster */}
+        <LiquidGlassSurface
+          variant="subcard"
+          hoverTiltMax={6}
+          pressTiltMax={10}
+          pressable
+          className="p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+              <span>Proof Grid</span>
+            </span>
+            <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-300 tabular-nums">
+              14d · 2 shields
+            </span>
+          </div>
+
+          <div
+            aria-label="Sample 365-day Proof Grid matrix"
+            className="grid grid-cols-16 gap-1 py-1"
+          >
+            {HERO_PROOF_TILES.map((val, idx) => (
+              <span
+                key={idx}
+                className={`aspect-square rounded-[3px] border ${tileClassName(val)}`}
+              />
+            ))}
+          </div>
+
+          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+            Server-verified quizzes, 90s oral defenses &amp; Co-Op sprints.
+          </p>
+        </LiquidGlassSurface>
+
+        {/* Card 3: Iridescent Verified Proof Artifact Badge */}
+        <LiquidGlassSurface
+          variant="subcard"
+          hoverTiltMax={6}
+          pressTiltMax={10}
+          pressable
+          className="p-4 sm:p-5 flex items-center gap-3.5"
+        >
+          <div className="shimmer-crest-frame shrink-0">
+            <div className="w-16 h-16 rounded-[16px] bg-[#060914] flex items-center justify-center overflow-hidden">
+              <svg
+                viewBox="0 0 120 120"
+                role="img"
+                aria-label="Iridescent ProofCraft verification crest"
+                className="w-full h-full"
+              >
+                <defs>
+                  <linearGradient id="crestGradHero" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#06B6D4" />
+                    <stop offset="50%" stopColor="#3B82F6" />
+                    <stop offset="100%" stopColor="#F59E0B" />
+                  </linearGradient>
+                </defs>
+                <polygon
+                  points="60,12 102,36 102,84 60,108 18,84 18,36"
+                  fill="none"
+                  stroke="url(#crestGradHero)"
+                  strokeWidth="2.6"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="24"
+                  fill="none"
+                  stroke="#38BDF8"
+                  strokeOpacity="0.5"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 3"
+                />
+                <circle cx="60" cy="36" r="4.5" fill="#06B6D4" />
+                <circle cx="80" cy="70" r="4.5" fill="#F59E0B" />
+                <circle cx="40" cy="70" r="4.5" fill="#10B981" />
+                <line x1="60" y1="36" x2="80" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
+                <line x1="80" y1="70" x2="40" y2="70" stroke="#94A3B8" strokeWidth="1.5" />
+                <line x1="40" y1="70" x2="60" y2="36" stroke="#94A3B8" strokeWidth="1.5" />
+              </svg>
+            </div>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+              <span className="text-amber-600 dark:text-amber-300 inline-flex items-center gap-1">
+                <Award className="w-3.5 h-3.5" />
+                <span>Parent-Verified</span>
+              </span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono text-[#0E6B76] dark:text-cyan-300 tabular-nums">96%</span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Cellular Energy Proof
+            </p>
+            <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">
+              SHA-256 · 8a4f9c2e17b0…
+            </p>
+          </div>
+        </LiquidGlassSurface>
       </div>
     </div>
   );
@@ -351,6 +422,7 @@ function WorkspaceShell() {
     getIdToken,
   } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const prefersReducedMotion = useReducedMotion();
   const [teenTab, setTeenTab] = useState<TeenTab>('studio');
   const [userStats, setUserStats] = useState<UserStatsDoc>(() => createEmptyUserStats('guest'));
   const reconciledUidRef = useRef<string | null>(null);
@@ -411,17 +483,6 @@ function WorkspaceShell() {
     setVerifyHash(null);
   };
 
-  if (verifyHash !== null) {
-    return (
-      <div className="relative min-h-screen">
-        <AmbientAuroraLayer />
-        <div className="relative z-10">
-          <VerifyPassportPage hash={verifyHash} onBackHome={navigateHome} />
-        </div>
-      </div>
-    );
-  }
-
   const baseRole =
     profile?.role === 'parent'
       ? 'parent'
@@ -433,250 +494,268 @@ function WorkspaceShell() {
     ? profile?.active_demo_role ?? baseRole
     : baseRole;
 
+  const wallpaperMood: WallpaperMood = !user || needsOnboarding
+    ? 'landing'
+    : activeRole === 'parent'
+    ? 'parent'
+    : activeRole === 'school'
+    ? 'school'
+    : activeRole === 'admin'
+    ? 'admin'
+    : teenTab;
+
+  if (verifyHash !== null) {
+    return (
+      <div className="relative min-h-screen">
+        <DynamicWallpaper mood="constellation" />
+        <div className="relative z-10">
+          <VerifyPassportPage hash={verifyHash} onBackHome={navigateHome} />
+        </div>
+      </div>
+    );
+  }
+
+  const navItems: Array<{ id: TeenTab; label: string }> = [
+    { id: 'discover', label: 'Discover' },
+    { id: 'studio', label: 'Study Proof' },
+    { id: 'progress', label: 'Progress' },
+    { id: 'constellation', label: 'Constellation' },
+    { id: 'circles', label: 'Circles' },
+    { id: 'achievements', label: 'Badges' },
+  ];
+
   return (
-    <div className="relative min-h-screen text-[#0F172A] dark:text-slate-100 flex flex-col">
-      <AmbientAuroraLayer />
+    <div className="relative min-h-screen text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
+      <DynamicWallpaper mood={wallpaperMood} />
 
-      {/* Floating Frosted Liquid Glass Header */}
-      <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 print-hidden">
-        <header className="max-w-6xl mx-auto glass-panel rounded-2xl px-4 sm:px-5 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-[#0EA5E9] to-[#0E6B76] flex items-center justify-center shadow-[0_4px_14px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]">
-              <Sparkles className="w-3.5 h-3.5 text-white" />
-            </span>
-            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              ProofCraft
-            </span>
-          </div>
+      {/* Android 17 Floating Centered Liquid Glass Dock */}
+      <div className="sticky top-0 z-30 px-3 sm:px-6 pt-3 print-hidden">
+        <header className="max-w-6xl mx-auto flex justify-center">
+          <div className="w-full liquid-glass-dock liquid-specular-rim rounded-full px-3.5 sm:px-5 h-14 sm:h-15 flex items-center justify-between gap-3">
+            {/* Brand Zone */}
+            <div className="flex items-center gap-2.5 shrink-0 pl-1">
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 via-sky-500 to-emerald-500 flex items-center justify-center shadow-[0_4px_16px_rgba(6,182,212,0.45),inset_0_1.5px_1px_rgba(255,255,255,0.65)]">
+                <Sparkles className="w-3.5 h-3.5 text-white" />
+              </span>
+              <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                ProofCraft
+              </span>
+            </div>
 
-          {user && !needsOnboarding && profile ? (
-            <>
-              {/* Zone 2: Clean single-line navigation links */}
-              <nav className="hidden lg:flex items-center gap-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {activeRole === 'teen' ? (
-                  <>
-                    {(
-                      [
-                        { id: 'discover', label: 'Discover' },
-                        { id: 'studio', label: 'Study Proof' },
-                        { id: 'progress', label: 'Progress' },
-                        { id: 'constellation', label: 'Constellation' },
-                        { id: 'circles', label: 'Circles' },
-                        { id: 'achievements', label: 'Badges' },
-                      ] as Array<{ id: TeenTab; label: string }>
-                    ).map((item) => {
+            {user && !needsOnboarding && profile ? (
+              <>
+                {/* Center Sliding Liquid Dock Navigation */}
+                <nav
+                  aria-label="Workspace navigation"
+                  className="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/10"
+                >
+                  {activeRole === 'teen' ? (
+                    navItems.map((item) => {
                       const active = teenTab === item.id;
                       return (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => setTeenTab(item.id)}
-                          className={`px-2.5 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                          className={`relative px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                             active
-                              ? 'bg-sky-500/15 dark:bg-sky-400/15 text-[#0E6B76] dark:text-sky-300 border border-sky-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                              : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/[0.06] border border-transparent'
+                              ? 'text-[#0E6B76] dark:text-white'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
-                          {item.label}
+                          {active && (
+                            <motion.span
+                              layoutId="fluidDockActivePill"
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : { type: 'spring', stiffness: 420, damping: 24, mass: 0.7 }
+                              }
+                              className="absolute inset-0 rounded-full bg-white dark:bg-gradient-to-b dark:from-cyan-400/25 dark:to-blue-500/20 border border-slate-200/80 dark:border-cyan-300/40 shadow-[0_6px_16px_rgba(6,182,212,0.22),inset_0_1px_0_rgba(255,255,255,0.4)]"
+                            />
+                          )}
+                          <span className="relative z-10">{item.label}</span>
                         </button>
                       );
-                    })}
-                  </>
-                ) : activeRole === 'parent' ? (
-                  <span className="px-3.5 py-1.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold whitespace-nowrap shrink-0">
-                    Parent Trust Hub
-                  </span>
-                ) : activeRole === 'school' ? (
-                  <span className="px-3.5 py-1.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-semibold whitespace-nowrap shrink-0">
-                    School &amp; Educator Portal
-                  </span>
-                ) : (
-                  <span className="px-3.5 py-1.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-semibold whitespace-nowrap shrink-0">
-                    Admin Safety Queue
-                  </span>
-                )}
-              </nav>
+                    })
+                  ) : activeRole === 'parent' ? (
+                    <span className="px-4 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                      Parent Trust Hub
+                    </span>
+                  ) : activeRole === 'school' ? (
+                    <span className="px-4 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+                      School &amp; Educator Portal
+                    </span>
+                  ) : (
+                    <span className="px-4 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                      Admin Safety Queue
+                    </span>
+                  )}
+                </nav>
 
-              {/* Zone 3: Proof Streak Pill + Link Requests Bell + Theme Toggle + Local Demo Switcher + Sign Out */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {profile.role === 'student' && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (activeRole !== 'teen' && isLocalDemoEnabled) {
-                          void switchDemoRole('teen');
-                        }
-                        setTeenTab('progress');
-                      }}
-                      title="Open My Stats & Proof Streak"
-                      className={`px-2.5 py-1.5 rounded-full border text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                        userStats.current_proof_streak > 0
-                          ? 'bg-amber-500/15 dark:bg-amber-400/15 border-amber-400/45 text-amber-700 dark:text-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110'
-                          : 'glass-subcard text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1]'
-                      }`}
-                    >
-                      <Flame
-                        className={`w-3.5 h-3.5 ${
-                          userStats.current_proof_streak > 0
-                            ? 'text-amber-500 dark:text-amber-400'
-                            : 'text-slate-400'
-                        }`}
+                {/* Right Fluid Cloud + Controls */}
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {profile.role === 'student' && (
+                    <>
+                      <FluidCloudCapsule
+                        stats={userStats}
+                        onOpenProgress={() => {
+                          if (activeRole !== 'teen' && isLocalDemoEnabled) {
+                            void switchDemoRole('teen');
+                          }
+                          setTeenTab('progress');
+                        }}
+                        onOpenStudyProof={() => {
+                          if (activeRole !== 'teen' && isLocalDemoEnabled) {
+                            void switchDemoRole('teen');
+                          }
+                          setTeenTab('studio');
+                        }}
+                        onOpenCircles={() => {
+                          if (activeRole !== 'teen' && isLocalDemoEnabled) {
+                            void switchDemoRole('teen');
+                          }
+                          setTeenTab('circles');
+                        }}
                       />
-                      <span className="tabular-nums">{userStats.current_proof_streak}d</span>
-                      {userStats.rest_shields_available > 0 && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] text-[#0E6B76] dark:text-sky-300 pl-1 border-l border-slate-300/60 dark:border-white/15">
-                          <Shield className="w-3 h-3" />
-                          <span>{userStats.rest_shields_available}</span>
-                        </span>
-                      )}
-                    </button>
-
-                    <LinkRequestsBell />
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={
-                    theme === 'dark'
-                      ? 'Switch to Spatial Daylight light mode'
-                      : 'Switch to Midnight Observatory dark mode'
-                  }
-                  title={
-                    theme === 'dark' ? 'Switch to Spatial Daylight' : 'Switch to Midnight Observatory'
-                  }
-                  className="px-2.5 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  {theme === 'dark' ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="hidden xl:inline">Daylight</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-sky-600" />
-                      <span className="hidden xl:inline">Midnight</span>
+                      <LinkRequestsBell />
                     </>
                   )}
-                </button>
 
-                {isLocalDemoEnabled && (
-                  <div
-                    role="group"
-                    aria-label="Demo Role Preview"
-                    title="Demo Role Preview (local testing only)"
-                    className="hidden sm:flex items-center p-1 glass-subcard rounded-full"
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    aria-label={
+                      theme === 'dark'
+                        ? 'Switch to Light Glass mode'
+                        : 'Switch to Obsidian Fluid dark mode'
+                    }
+                    title={theme === 'dark' ? 'Light Glass Mode' : 'Obsidian Fluid Dark Mode'}
+                    className="p-2 sm:px-2.5 sm:py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    <button
-                      type="button"
-                      onClick={() => switchDemoRole('teen')}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeRole === 'teen'
-                          ? 'bg-white dark:bg-sky-500/20 text-[#0E6B76] dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
-                      }`}
-                    >
-                      Teen
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => switchDemoRole('parent')}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeRole === 'parent'
-                          ? 'bg-white dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-sm border border-slate-200/80 dark:border-amber-400/35'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
-                      }`}
-                    >
-                      Parent
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => switchDemoRole('school')}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeRole === 'school'
-                          ? 'bg-white dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 shadow-sm border border-slate-200/80 dark:border-emerald-400/35'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
-                      }`}
-                    >
-                      School
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => switchDemoRole('admin')}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                        activeRole === 'admin'
-                          ? 'bg-white dark:bg-indigo-500/25 text-indigo-700 dark:text-indigo-200 shadow-sm border border-slate-200/80 dark:border-indigo-400/35'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
-                      }`}
-                    >
-                      Safety
-                    </button>
-                  </div>
-                )}
+                    {theme === 'dark' ? (
+                      <>
+                        <Sun className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="hidden xl:inline">Light</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="w-3.5 h-3.5 text-cyan-600" />
+                        <span className="hidden xl:inline">Obsidian</span>
+                      </>
+                    )}
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="px-2.5 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Sign Out</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-                <span className="whitespace-nowrap shrink-0">Study Proof</span>
-                <span className="whitespace-nowrap shrink-0">Circles &amp; Co-Op</span>
-                <span className="whitespace-nowrap shrink-0">Parent &amp; School Trust</span>
-              </nav>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={
-                    theme === 'dark'
-                      ? 'Switch to Spatial Daylight light mode'
-                      : 'Switch to Midnight Observatory dark mode'
-                  }
-                  className="px-3 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  {theme === 'dark' ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="hidden sm:inline">Daylight</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-sky-600" />
-                      <span className="hidden sm:inline">Midnight</span>
-                    </>
+                  {isLocalDemoEnabled && (
+                    <div
+                      role="group"
+                      aria-label="Demo Role Preview"
+                      title="Demo Role Preview (local testing only)"
+                      className="hidden sm:flex items-center p-0.5 bg-slate-900/[0.04] dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/10 rounded-full"
+                    >
+                      {(
+                        [
+                          { id: 'teen', label: 'Teen' },
+                          { id: 'parent', label: 'Parent' },
+                          { id: 'school', label: 'School' },
+                          { id: 'admin', label: 'Safety' },
+                        ] as const
+                      ).map((r) => {
+                        const selected = activeRole === r.id;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => switchDemoRole(r.id)}
+                            className={`relative px-2 py-1 text-[11px] font-semibold rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                              selected
+                                ? 'text-slate-900 dark:text-white'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {selected && (
+                              <motion.span
+                                layoutId="demoRolePill"
+                                transition={
+                                  prefersReducedMotion
+                                    ? { duration: 0 }
+                                    : { type: 'spring', stiffness: 440, damping: 25 }
+                                }
+                                className="absolute inset-0 rounded-full bg-white dark:bg-white/15 border border-slate-200/80 dark:border-white/25 shadow-sm"
+                              />
+                            )}
+                            <span className="relative z-10">{r.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </button>
-                {user ? (
+
                   <button
                     type="button"
                     onClick={signOut}
-                    className="px-3 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Sign out"
+                    className="p-2 sm:px-3 sm:py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
+                    <span className="hidden xl:inline">Sign Out</span>
                   </button>
-                ) : (
+                </div>
+              </>
+            ) : (
+              <>
+                <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="whitespace-nowrap shrink-0">Study Proof</span>
+                  <span className="whitespace-nowrap shrink-0">Constellation</span>
+                  <span className="whitespace-nowrap shrink-0">Parent &amp; School Trust</span>
+                </nav>
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={signInWithGoogle}
-                    className="px-4 py-2 glass-pill-primary text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={toggleTheme}
+                    aria-label={
+                      theme === 'dark'
+                        ? 'Switch to Light Glass mode'
+                        : 'Switch to Obsidian Fluid dark mode'
+                    }
+                    className="px-3 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    Sign in with Google
+                    {theme === 'dark' ? (
+                      <>
+                        <Sun className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="hidden sm:inline">Light</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="w-3.5 h-3.5 text-cyan-600" />
+                        <span className="hidden sm:inline">Obsidian</span>
+                      </>
+                    )}
                   </button>
-                )}
-              </div>
-            </>
-          )}
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={signOut}
+                      className="px-3.5 py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  ) : (
+                    <LiquidGlassSurface
+                      as="button"
+                      variant="primary"
+                      magnetic
+                      onClick={signInWithGoogle}
+                      className="px-4 py-2 text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>Sign in with Google</span>
+                    </LiquidGlassSurface>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </header>
       </div>
 
@@ -684,108 +763,132 @@ function WorkspaceShell() {
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
         {loading ? (
           <div className="py-24 text-center text-sm text-slate-500 dark:text-slate-400">
-            Loading your Midnight Observatory workspace...
+            Initializing Obsidian Fluid workspace...
           </div>
         ) : !user ? (
-          /* Signed-Out Welcome Split Layout */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch py-4 sm:py-6">
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+          /* Signed-Out Flagship Hero Split Layout */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center py-4 sm:py-8">
+            <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="space-y-4">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Privacy-first social learning · Ages 14–17</span>
                 </p>
-                <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 dark:text-white leading-[1.12]">
-                  Prove what you understand, not hours on a screen.
+                <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold text-slate-900 dark:text-white leading-[1.06] tracking-[-0.035em]">
+                  Prove mastery, not hours on a screen.
                 </h1>
                 <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                  Turn study notes, textbook photos, or PDFs into grounded quizzes and 90-second oral defenses, grow your Knowledge Constellation, sprint inside Zero-DM Co-Op rooms, and export a verifiable Growth Passport.
+                  Turn study notes, photos, or PDFs into grounded quizzes and 90-second oral defenses, grow an interactive Knowledge Constellation, sprint inside Zero-DM Co-Op rooms, and share verified growth with parents and schools.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
-                <button
-                  type="button"
+                <LiquidGlassSurface
+                  as="button"
+                  variant="primary"
+                  magnetic
                   onClick={signInWithGoogle}
-                  className="px-7 py-3.5 glass-pill-primary text-sm cursor-pointer inline-flex items-center gap-2"
+                  className="px-7 py-3.5 text-sm cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Continue with Google to Enter ProofCraft</span>
-                </button>
+                </LiquidGlassSurface>
               </div>
 
               {authError && (
                 <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">{authError}</p>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-                <div className="glass-subcard rounded-2xl p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+                <LiquidGlassSurface
+                  variant="subcard"
+                  hoverTiltMax={5}
+                  pressable
+                  className="p-4"
+                >
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Zero open DMs</p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    Age-banded circles &amp; silent Co-Op Focus Rooms.
+                    Age-banded circles &amp; silent Co-Op sprints.
                   </p>
-                </div>
-                <div className="glass-subcard rounded-2xl p-4">
+                </LiquidGlassSurface>
+                <LiquidGlassSurface
+                  variant="subcard"
+                  hoverTiltMax={5}
+                  pressable
+                  className="p-4"
+                >
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Minor privacy on</p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    EXIF/GPS stripping + zero server AI log retention.
+                    EXIF stripping &amp; zero server AI retention.
                   </p>
-                </div>
-                <div className="glass-subcard rounded-2xl p-4">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">Verifiable Passport</p>
+                </LiquidGlassSurface>
+                <LiquidGlassSurface
+                  variant="subcard"
+                  hoverTiltMax={5}
+                  pressable
+                  className="p-4"
+                >
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">OTP Trust Portals</p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    OTP-linked Parent &amp; School trust portals.
+                    6-digit verified Parent &amp; School linking.
                   </p>
-                </div>
+                </LiquidGlassSurface>
               </div>
             </div>
 
-            <HeroObservatoryPreview />
+            <HeroShowcaseStack />
           </div>
         ) : needsOnboarding || !profile?.onboarding_complete ? (
           <OnboardingScreen />
         ) : (
           /* Signed-In Workspace */
           <div className="space-y-6">
-            {/* Tablet/Mobile Sub-Navigation when in Teen View */}
+            {/* Mobile/Tablet Floating Liquid Glass Tab Dock */}
             {activeRole === 'teen' && (
-              <div className="flex lg:hidden flex-wrap items-center gap-2 pb-1 print-hidden">
-                {(
-                  [
-                    { id: 'discover', label: 'Discover' },
-                    { id: 'studio', label: 'Study Proof' },
-                    { id: 'progress', label: 'Progress' },
-                    { id: 'constellation', label: 'Constellation' },
-                    { id: 'circles', label: 'Circles' },
-                    { id: 'achievements', label: 'Badges' },
-                  ] as Array<{ id: TeenTab; label: string }>
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTeenTab(item.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
-                      teenTab === item.id
-                        ? 'glass-pill-primary'
-                        : 'glass-subcard text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="lg:hidden overflow-x-auto pb-1 print-hidden">
+                <div className="inline-flex items-center gap-1 p-1 rounded-full liquid-glass-dock">
+                  {navItems.map((item) => {
+                    const active = teenTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setTeenTab(item.id)}
+                        className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                          active
+                            ? 'text-[#0E6B76] dark:text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="mobileFluidDockPill"
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : { type: 'spring', stiffness: 420, damping: 24, mass: 0.7 }
+                            }
+                            className="absolute inset-0 rounded-full bg-white dark:bg-cyan-500/25 border border-slate-200/80 dark:border-cyan-300/40 shadow-sm"
+                          />
+                        )}
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
             {/* Active Role Context Line */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 print-hidden">
               <div className="flex flex-wrap items-center gap-2">
-                <UserCheck className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                <UserCheck className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
                 <span>
                   Signed in as{' '}
                   <strong className="text-slate-900 dark:text-white">
                     {profile.full_name || profile.display_handle}
                   </strong>{' '}
-                  <span className="font-mono text-[#0E6B76] dark:text-sky-300">
+                  <span className="font-mono text-[#0E6B76] dark:text-cyan-300">
                     (@{profile.id_name})
                   </span>
                 </span>
@@ -800,7 +903,7 @@ function WorkspaceShell() {
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : activeRole === 'admin'
                         ? 'text-indigo-700 dark:text-indigo-300'
-                        : 'text-[#0E6B76] dark:text-sky-400'
+                        : 'text-[#0E6B76] dark:text-cyan-300'
                     }
                   >
                     {activeRole === 'parent'
@@ -814,8 +917,9 @@ function WorkspaceShell() {
                 </span>
               </div>
               {isLocalDemoEnabled && (
-                <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                  Demo Role Preview active (local dev)
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Demo Role Preview active (local dev)</span>
                 </span>
               )}
             </div>
@@ -855,8 +959,11 @@ function WorkspaceShell() {
       </main>
 
       <footer className="relative z-10 mt-8 px-4 sm:px-6 pb-6 print-hidden">
-        <div className="max-w-6xl mx-auto glass-panel rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
-          <span>ProofCraft · Privacy-First Study Proof &amp; Parent/School Trust</span>
+        <div className="max-w-6xl mx-auto liquid-glass-sub rounded-full px-5 py-3 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-cyan-500" />
+            <span>ProofCraft · Privacy-First Study Proof &amp; Parent/School Trust</span>
+          </span>
           <span>No open chat · No public leaderboards · Minor privacy enforced</span>
         </div>
       </footer>

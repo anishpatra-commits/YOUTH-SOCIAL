@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { normalizeHandleInput, type AccountRole } from '../lib/linkStorage';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 export function OnboardingScreen() {
   const { user, completeOnboarding, checkHandleAvailability, signOut } = useAuth();
@@ -104,7 +105,7 @@ export function OnboardingScreen() {
 
   return (
     <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center py-6">
-      <div className="w-full max-w-2xl glass-panel rounded-3xl p-6 sm:p-9 space-y-6">
+      <LiquidGlassSurface variant="card" hoverTiltMax={2} className="w-full max-w-2xl p-6 sm:p-9 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-5">
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
@@ -220,25 +221,30 @@ export function OnboardingScreen() {
                 const Icon = item.icon;
                 const selected = role === item.id;
                 return (
-                  <button
+                  <LiquidGlassSurface
+                    as="button"
                     key={item.id}
-                    type="button"
+                    variant="subcard"
+                    hoverTiltMax={5}
+                    pressTiltMax={9}
                     onClick={() => setRole(item.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-2 ${
+                    className={`p-4 text-left cursor-pointer ${
                       selected
-                        ? `${item.accent} shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]`
-                        : 'glass-subcard hover:border-slate-300 dark:hover:border-white/25'
+                        ? `${item.accent} !border-cyan-400/60 shadow-[0_12px_30px_-10px_rgba(6,182,212,0.35),inset_0_1.5px_1px_rgba(255,255,255,0.38)]`
+                        : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <Icon className="w-5 h-5" />
-                      {selected && <CheckCircle2 className="w-4 h-4" />}
+                    <div className="w-full space-y-2 text-left">
+                      <div className="flex items-center justify-between w-full">
+                        <Icon className="w-5 h-5" />
+                        {selected && <CheckCircle2 className="w-4 h-4" />}
+                      </div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                        {item.subtitle}
+                      </p>
                     </div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {item.subtitle}
-                    </p>
-                  </button>
+                  </LiquidGlassSurface>
                 );
               })}
             </div>
@@ -313,10 +319,13 @@ export function OnboardingScreen() {
               <span>Handles are unique · Parent &amp; School access requires 6-digit verification</span>
             </span>
 
-            <button
+            <LiquidGlassSurface
+              as="button"
+              variant="primary"
+              magnetic
               type="submit"
               disabled={submitting || handleState.checking || !handleState.available}
-              className="px-6 py-3 glass-pill-primary text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-6 py-3 text-sm cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -329,10 +338,10 @@ export function OnboardingScreen() {
                   <span>Complete Onboarding</span>
                 </>
               )}
-            </button>
+            </LiquidGlassSurface>
           </div>
         </form>
-      </div>
+      </LiquidGlassSurface>
     </div>
   );
 }

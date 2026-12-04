@@ -46,22 +46,22 @@ function cellVisualClass(entry: DailyActivityEntry | null, inRange: boolean): st
     return 'opacity-0 pointer-events-none';
   }
   if (!entry) {
-    return 'bg-slate-200/75 dark:bg-white/[0.06] border-slate-300/60 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/30';
+    return 'bg-slate-200/75 dark:bg-white/[0.06] border-slate-300/60 dark:border-white/10 hover:border-slate-400 dark:hover:border-cyan-300/45';
   }
   if (entry.status === 'shielded') {
-    return 'bg-slate-300/80 dark:bg-slate-400/30 border-slate-400/75 dark:border-slate-300/50 shadow-[0_0_8px_rgba(203,213,225,0.28)]';
+    return 'bg-slate-300/80 dark:bg-slate-300/30 border-slate-400/75 dark:border-slate-200/50 shadow-[0_0_8px_rgba(226,232,240,0.32)]';
   }
   const lvl = entry.intensity_level;
   if (lvl >= 4) {
-    return 'bg-amber-500 dark:bg-amber-400 border-amber-300/85 shadow-[0_0_10px_rgba(245,158,11,0.5)]';
+    return 'bg-amber-500 dark:bg-amber-400 border-amber-300/85 shadow-[0_0_12px_rgba(245,158,11,0.58)]';
   }
   if (lvl === 3) {
-    return 'bg-[#0EA5E9] dark:bg-sky-400 border-sky-300/75 shadow-[0_0_9px_rgba(14,165,233,0.42)]';
+    return 'bg-[#06B6D4] dark:bg-cyan-400 border-cyan-300/80 shadow-[0_0_10px_rgba(6,182,212,0.5)]';
   }
   if (lvl === 2) {
-    return 'bg-[#0E6B76]/80 dark:bg-teal-400/70 border-teal-400/60';
+    return 'bg-[#0E6B76]/85 dark:bg-teal-400/75 border-teal-300/60 shadow-[0_0_6px_rgba(20,184,166,0.3)]';
   }
-  return 'bg-teal-500/45 dark:bg-teal-500/35 border-teal-500/45';
+  return 'bg-teal-500/45 dark:bg-teal-500/40 border-teal-400/50';
 }
 
 export function ProofHeatmap({
@@ -232,7 +232,7 @@ export function ProofHeatmap({
       </div>
 
       {/* Live Inspected Day Breakdown Bar */}
-      <div className="glass-subcard rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="liquid-glass-sub rounded-[20px] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-mono font-semibold text-slate-900 dark:text-white">
             {inspectedCell.label}

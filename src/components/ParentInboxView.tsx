@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -56,6 +56,7 @@ import {
 } from '../lib/linkStorage';
 import { ProofCrestSvg } from './ProofCrestSvg';
 import { ProofHeatmap } from './ProofHeatmap';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface StarterItem {
   topic: string;
@@ -118,8 +119,12 @@ export function ParentInboxView() {
     };
   }, [user]);
 
-  const realVerifiedChildren = parentLinks.filter(
-    (l) => !l.demo_mode && l.teen_id !== user?.uid && l.relationship_status === 'verified'
+  const realVerifiedChildren = useMemo(
+    () =>
+      parentLinks.filter(
+        (l) => !l.demo_mode && l.teen_id !== user?.uid && l.relationship_status === 'verified'
+      ),
+    [parentLinks, user?.uid]
   );
   const hasDemoSelfLink =
     Boolean(isLocalDemoEnabled) &&
@@ -652,7 +657,8 @@ export function ParentInboxView() {
   return (
     <div className="space-y-8">
       {/* Link My Child (6-Digit OTP Student Linking) */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+        <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
           <div>
             <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
@@ -718,10 +724,13 @@ export function ParentInboxView() {
             placeholder="child@email.com or @aryan_builds"
             className="flex-1 px-4 py-2.5 rounded-xl glass-input text-sm"
           />
-          <button
+          <LiquidGlassSurface
+            as="button"
             type="submit"
+            variant="primary"
+            magnetic
             disabled={sendingCode || !childIdentifier.trim()}
-            className="px-5 py-2.5 glass-pill-primary text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="px-5 py-2.5 text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             {sendingCode ? (
               <>
@@ -734,7 +743,7 @@ export function ParentInboxView() {
                 <span>Send Verification Code</span>
               </>
             )}
-          </button>
+          </LiquidGlassSurface>
         </form>
 
         {linkError && (
@@ -802,36 +811,42 @@ export function ParentInboxView() {
                         className="w-full pl-9 pr-3 py-2 rounded-xl glass-input font-mono text-sm tracking-widest"
                       />
                     </div>
-                    <button
-                      type="button"
+                    <LiquidGlassSurface
+                      as="button"
+                      variant="primary"
+                      magnetic
                       disabled={verifyingId === req.id}
                       onClick={() => void handleVerifyChildCode(req.id)}
-                      className="px-4 py-2 glass-pill-primary text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
                     >
                       {verifyingId === req.id ? 'Verifying...' : 'Verify Code'}
-                    </button>
+                    </LiquidGlassSurface>
                   </div>
                 </div>
               ))}
             </div>
           </div>
         )}
-      </section>
+        </div>
+      </LiquidGlassSurface>
 
       {!activeChildUid ? (
-        <section className="glass-panel rounded-3xl p-8 sm:p-12 text-center space-y-3">
-          <Lock className="w-9 h-9 text-amber-500 mx-auto" />
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-            Student data stays private until verified
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed">
-            Use <strong>Link My Child</strong> above to enter your child’s email or <code className="font-mono">@id_name</code>. Once verified with the 6-digit code (or confirmed in your child’s Link Requests bell), their Weekly Growth Digest, Heatmap, and Milestone Approval Inbox unlock here.
-          </p>
-        </section>
+        <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-8 sm:p-12 text-center">
+          <div className="space-y-3">
+            <Lock className="w-9 h-9 text-amber-500 mx-auto" />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              Student data stays private until verified
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed">
+              Use <strong>Link My Child</strong> above to enter your child’s email or <code className="font-mono">@id_name</code>. Once verified with the 6-digit code (or confirmed in your child’s Link Requests bell), their Weekly Growth Digest, Heatmap, and Milestone Approval Inbox unlock here.
+            </p>
+          </div>
+        </LiquidGlassSurface>
       ) : (
         <>
           {/* Weekly Growth Digest + 3-Tier Visual Separation */}
-          <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+            <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
               <div>
                 <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
@@ -956,10 +971,12 @@ export function ParentInboxView() {
                 </span>
               </div>
             </div>
-          </section>
+            </div>
+          </LiquidGlassSurface>
 
           {/* Dinner-Table Conversation Starters */}
-          <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
+          <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+            <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
               <div>
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
@@ -974,11 +991,13 @@ export function ParentInboxView() {
                 </p>
               </div>
 
-              <button
-                type="button"
+              <LiquidGlassSurface
+                as="button"
+                variant="secondary"
+                magnetic
                 disabled={loadingStarters}
                 onClick={() => void handleGenerateStarters()}
-                className="px-4 py-2.5 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="px-4 py-2.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
               >
                 {loadingStarters ? (
                   <>
@@ -991,7 +1010,7 @@ export function ParentInboxView() {
                     <span>Draft 3 Conversation Starters</span>
                   </>
                 )}
-              </button>
+              </LiquidGlassSurface>
             </div>
 
             {startersError && (
@@ -1025,7 +1044,8 @@ export function ParentInboxView() {
                 Generated privately (`store: false`) via {startersModel}
               </p>
             )}
-          </section>
+            </div>
+          </LiquidGlassSurface>
 
           {crestNotice && (
             <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-900 dark:text-amber-200">
@@ -1034,7 +1054,7 @@ export function ParentInboxView() {
           )}
 
           {/* Selective Verification Inbox */}
-          <section className="glass-panel rounded-3xl p-6 sm:p-8">
+          <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200/70 dark:border-white/10">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -1142,11 +1162,11 @@ export function ParentInboxView() {
                 ))}
               </div>
             )}
-          </section>
+          </LiquidGlassSurface>
 
           {/* Verified Milestones & Safety Transparency */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="glass-panel rounded-3xl p-6">
+            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-200/70 dark:border-white/10">
                 Recently Verified Milestones
               </h2>
@@ -1198,9 +1218,9 @@ export function ParentInboxView() {
                   ))}
                 </div>
               )}
-            </section>
+            </LiquidGlassSurface>
 
-            <section className="glass-panel rounded-3xl p-6">
+            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-200/70 dark:border-white/10">
                 Safety Shield Transparency Log
               </h2>
@@ -1225,11 +1245,12 @@ export function ParentInboxView() {
                   ))}
                 </div>
               )}
-            </section>
+            </LiquidGlassSurface>
           </div>
 
           {/* DPDP Act 2023 & COPPA 2025 Privacy & Data Controls */}
-          <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+            <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
               <div>
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
@@ -1367,7 +1388,8 @@ export function ParentInboxView() {
                 )}
               </div>
             </div>
-          </section>
+            </div>
+          </LiquidGlassSurface>
         </>
       )}
     </div>

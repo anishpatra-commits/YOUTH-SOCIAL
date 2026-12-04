@@ -30,6 +30,7 @@ import {
   subscribeToUserStats,
   type UserStatsDoc,
 } from '../lib/statsStorage';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 export function SchoolPortalView() {
   const { user, profile, getIdToken } = useAuth();
@@ -143,7 +144,8 @@ export function SchoolPortalView() {
   return (
     <div className="space-y-8">
       {/* Institution Header */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+        <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
           <div>
             <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
@@ -155,7 +157,7 @@ export function SchoolPortalView() {
                 </span>
               )}
             </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               {profile?.institution_name || 'School Learning Circle'}
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -169,10 +171,10 @@ export function SchoolPortalView() {
         </div>
 
         {/* Include Student Form */}
-        <div className="glass-subcard rounded-2xl p-5 space-y-4">
+        <div className="liquid-glass-sub rounded-[20px] p-5 space-y-4">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
+              <UserPlus className="w-4 h-4 text-[#0E6B76] dark:text-cyan-400" />
               <span>Include Student via 6-Digit Verification Code</span>
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
@@ -189,10 +191,13 @@ export function SchoolPortalView() {
               placeholder="student@school.edu or @aryan_builds"
               className="flex-1 px-4 py-2.5 rounded-xl glass-input text-sm"
             />
-            <button
+            <LiquidGlassSurface
+              as="button"
               type="submit"
+              variant="primary"
+              magnetic
               disabled={sending || !identifierInput.trim()}
-              className="px-5 py-2.5 glass-pill-primary text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+              className="px-5 py-2.5 text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
               {sending ? (
                 <>
@@ -205,7 +210,7 @@ export function SchoolPortalView() {
                   <span>Send Verification Code</span>
                 </>
               )}
-            </button>
+            </LiquidGlassSurface>
           </form>
 
           {sendError && (
@@ -228,11 +233,13 @@ export function SchoolPortalView() {
             </div>
           )}
         </div>
-      </section>
+        </div>
+      </LiquidGlassSurface>
 
       {/* Pending Invitations */}
       {pendingInvites.length > 0 && (
-        <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-4">
+        <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+          <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-500" />
@@ -284,23 +291,27 @@ export function SchoolPortalView() {
                       className="w-full pl-9 pr-3 py-2 rounded-xl glass-input font-mono text-sm tracking-widest"
                     />
                   </div>
-                  <button
-                    type="button"
+                  <LiquidGlassSurface
+                    as="button"
+                    variant="primary"
+                    magnetic
                     disabled={verifyingId === req.id}
                     onClick={() => void handleVerifyCode(req.id)}
-                    className="px-4 py-2 glass-pill-primary text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     {verifyingId === req.id ? 'Verifying...' : 'Verify Code'}
-                  </button>
+                  </LiquidGlassSurface>
                 </div>
               </div>
             ))}
           </div>
-        </section>
+          </div>
+        </LiquidGlassSurface>
       )}
 
       {/* Verified School Circle Roster */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+        <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-white/10 pb-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -332,7 +343,15 @@ export function SchoolPortalView() {
                 snap?.achievements_summary.filter((a) => a.verification_level === 'parent').length ?? 0;
 
               return (
-                <div key={member.id} className="glass-subcard rounded-2xl p-5 space-y-4">
+                <LiquidGlassSurface
+                  key={member.id}
+                  variant="subcard"
+                  pressable
+                  hoverTiltMax={4}
+                  pressTiltMax={7}
+                  className="p-5"
+                >
+                  <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
@@ -392,12 +411,14 @@ export function SchoolPortalView() {
                       </p>
                     </div>
                   )}
-                </div>
+                  </div>
+                </LiquidGlassSurface>
               );
             })}
           </div>
         )}
-      </section>
+        </div>
+      </LiquidGlassSurface>
     </div>
   );
 }

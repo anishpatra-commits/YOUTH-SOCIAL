@@ -24,8 +24,8 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F4F7FB] dark:bg-[#060913] text-[#0F172A] dark:text-slate-100 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full glass-panel rounded-3xl p-8">
+        <div className="min-h-screen bg-[#EAF2FB] dark:bg-[#05070E] text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full liquid-glass-material liquid-specular-rim rounded-[28px] p-8">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
               Something needs a quick reset
             </h1>

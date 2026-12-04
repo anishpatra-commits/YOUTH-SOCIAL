@@ -30,6 +30,7 @@ import { syncMasteredKnowledgeNodes } from '../lib/sprint2Storage';
 import { syncPortfolioStats } from '../lib/statsStorage';
 import { LiveOralDefenseModal, type OralDefenseCompletion } from './LiveOralDefenseModal';
 import { ProofCrestSvg } from './ProofCrestSvg';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface QuizQuestion {
   id: string;
@@ -578,10 +579,14 @@ export function StudyProofStudio({
       {/* Studio Intro & Input Section */}
       {!assessment ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8">
+          <LiquidGlassSurface
+            variant="card"
+            hoverTiltMax={1.5}
+            className="lg:col-span-7 p-6 sm:p-8"
+          >
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                   Study Proof Studio
                 </h1>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -589,7 +594,7 @@ export function StudyProofStudio({
                 </p>
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
+                <ShieldCheck className="w-4 h-4 text-[#0E6B76] dark:text-cyan-400" />
                 <span>Minor privacy on (no raw storage)</span>
               </div>
             </div>
@@ -730,10 +735,13 @@ export function StudyProofStudio({
               )}
 
               <div className="flex flex-wrap items-center gap-3">
-                <button
+                <LiquidGlassSurface
+                  as="button"
                   type="submit"
+                  variant="primary"
+                  magnetic
                   disabled={generating || startingOral}
-                  className="w-full sm:w-auto px-6 py-3 glass-pill-primary text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3 text-sm cursor-pointer"
                 >
                   {generating ? (
                     <>
@@ -746,40 +754,48 @@ export function StudyProofStudio({
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
-                </button>
+                </LiquidGlassSurface>
 
-                <button
-                  type="button"
+                <LiquidGlassSurface
+                  as="button"
+                  variant="secondary"
+                  magnetic
                   disabled={generating || startingOral}
                   onClick={() => void handleStartOralFromInput()}
-                  className="w-full sm:w-auto px-5 py-3 glass-pill-secondary text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-3 text-sm cursor-pointer"
                 >
                   {startingOral ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-sky-500 dark:text-sky-400" />
+                      <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
                       <span>Preparing 90s Defense...</span>
                     </>
                   ) : (
                     <>
-                      <Mic className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
+                      <Mic className="w-4 h-4 text-[#0E6B76] dark:text-cyan-400" />
                       <span>Defend It (90s Voice)</span>
                     </>
                   )}
-                </button>
+                </LiquidGlassSurface>
               </div>
             </form>
-          </div>
+          </LiquidGlassSurface>
 
           {/* Calm Right Column: How Verification Works */}
-          <aside className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                How Study Proof works
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Progress is earned through demonstrated comprehension, never screen time or popularity.
-              </p>
-            </div>
+          <LiquidGlassSurface
+            as="article"
+            variant="card"
+            hoverTiltMax={2.5}
+            className="lg:col-span-5 p-6 sm:p-8"
+          >
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                  How Study Proof works
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Progress is earned through demonstrated comprehension, never screen time or popularity.
+                </p>
+              </div>
 
             <ol className="space-y-4 border-t border-slate-200/70 dark:border-white/10 pt-5">
               <li className="flex items-start gap-3">
@@ -810,41 +826,45 @@ export function StudyProofStudio({
                 </div>
               </li>
             </ol>
-          </aside>
+            </div>
+          </LiquidGlassSurface>
         </div>
       ) : (
         /* Active Quiz / Recovery / Safe Reflection Stage */
         <div className="space-y-6">
-          <div className="glass-panel rounded-3xl p-6 sm:p-8">
+          <LiquidGlassSurface variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-white/10">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-semibold text-[#0E6B76] dark:text-sky-400">{assessment.subject}</span>
+                  <span className="font-semibold text-[#0E6B76] dark:text-cyan-400">{assessment.subject}</span>
                   <span aria-hidden="true">·</span>
                   <span className="capitalize">{assessment.difficulty.replace('_', ' ')}</span>
                   <span aria-hidden="true">·</span>
                   <span>{assessment.concept_tags.join(' · ')}</span>
                 </div>
-                <h2 className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">
+                <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                   {assessment.curriculum_topic}
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
+                <LiquidGlassSurface
+                  as="button"
+                  variant="primary"
+                  magnetic
                   onClick={handleStartOralFromAssessment}
-                  className="px-4 py-2 glass-pill-primary text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
                 >
                   <Mic className="w-3.5 h-3.5" />
                   <span>Defend It (90s Voice)</span>
-                </button>
-                <button
-                  type="button"
+                </LiquidGlassSurface>
+                <LiquidGlassSurface
+                  as="button"
+                  variant="secondary"
                   onClick={handleReset}
-                  className="px-4 py-2 glass-pill-secondary text-xs cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
                 >
                   New Study Material
-                </button>
+                </LiquidGlassSurface>
               </div>
             </div>
 
@@ -1016,20 +1036,24 @@ export function StudyProofStudio({
                 )}
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
+                  <LiquidGlassSurface
+                    as="button"
+                    variant="secondary"
+                    magnetic
                     disabled={grading}
                     onClick={handleStartOralFromAssessment}
-                    className="px-4 py-2.5 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 text-xs cursor-pointer"
                   >
-                    <Mic className="w-3.5 h-3.5 text-[#0E6B76] dark:text-sky-400" />
+                    <Mic className="w-3.5 h-3.5 text-[#0E6B76] dark:text-cyan-400" />
                     <span>Defend It (90s Voice)</span>
-                  </button>
-                  <button
-                    type="button"
+                  </LiquidGlassSurface>
+                  <LiquidGlassSurface
+                    as="button"
+                    variant="primary"
+                    magnetic
                     disabled={grading}
                     onClick={() => handleGradeQuiz(inRecoveryMode)}
-                    className="px-6 py-2.5 glass-pill-primary text-sm flex items-center gap-2 cursor-pointer"
+                    className="px-6 py-2.5 text-sm cursor-pointer"
                   >
                     {grading ? (
                       <>
@@ -1046,7 +1070,7 @@ export function StudyProofStudio({
                         </span>
                       </>
                     )}
-                  </button>
+                  </LiquidGlassSurface>
                 </div>
               </div>
             )}
@@ -1057,10 +1081,10 @@ export function StudyProofStudio({
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Verified Concept Breakdown
                 </h3>
-                <div className="divide-y divide-slate-200/70 dark:divide-white/10 rounded-2xl glass-subcard overflow-hidden">
+                <div className="divide-y divide-slate-200/70 dark:divide-white/10 rounded-[20px] liquid-glass-sub overflow-hidden">
                   {gradeResult.question_results.map((r) => (
                     <div key={r.id} className="p-4 flex items-start gap-3">
-                      <CheckCircle2 className="w-4 h-4 text-[#0E6B76] dark:text-sky-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#0E6B76] dark:text-cyan-400 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-xs font-semibold text-slate-900 dark:text-white">
                           {r.concept_tag}
@@ -1074,10 +1098,10 @@ export function StudyProofStudio({
                 </div>
               </div>
             )}
-          </div>
+          </LiquidGlassSurface>
 
           {/* Safe Study Reflection Post (Safety Shield Demo) */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-8">
+          <LiquidGlassSurface variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1152,10 +1176,13 @@ export function StudyProofStudio({
                 <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{postError}</p>
               )}
 
-              <button
+              <LiquidGlassSurface
+                as="button"
                 type="submit"
+                variant="primary"
+                magnetic
                 disabled={checkingSafety}
-                className="px-5 py-2.5 glass-pill-primary text-sm flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 text-sm cursor-pointer"
               >
                 {checkingSafety ? (
                   <>
@@ -1168,9 +1195,9 @@ export function StudyProofStudio({
                     <span>Check Safety &amp; Save Post</span>
                   </>
                 )}
-              </button>
+              </LiquidGlassSurface>
             </form>
-          </div>
+          </LiquidGlassSurface>
         </div>
       )}
 

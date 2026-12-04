@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { UserStatsDoc } from '../lib/statsStorage';
 import { ProofHeatmap } from './ProofHeatmap';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface ProgressStatsViewProps {
   stats: UserStatsDoc;
@@ -111,81 +112,94 @@ export function ProgressStatsView({
   return (
     <div className="space-y-8">
       {/* Header & Verification Integrity Banner */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-2 max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Server-Verified Growth Telemetry · Zero Self-Reported Streaks</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-            My Stats &amp; Proof Streak
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Opening the app never extends your streak. Only server-verified proofs—passing a Study Proof quiz, completing a 90s Live Oral Defense, finishing a 25-minute Co-Op Focus Sprint, or receiving a Parent-Verified milestone—count toward your commitment grid.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
-          {/* Rest Shields Bank */}
-          <div className="glass-subcard rounded-2xl px-4 py-3 flex items-center gap-3">
-            <div className="flex items-center gap-1">
-              {[0, 1].map((slot) => {
-                const earned = slot < stats.rest_shields_available;
-                return (
-                  <span
-                    key={slot}
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center border transition-colors ${
-                      earned
-                        ? 'bg-sky-500/18 border-sky-400/50 text-[#0E6B76] dark:text-sky-300 shadow-[0_0_12px_rgba(14,165,233,0.28)]'
-                        : 'bg-slate-200/50 dark:bg-white/[0.04] border-slate-300/60 dark:border-white/10 text-slate-400 dark:text-slate-600'
-                    }`}
-                    title={earned ? 'Rest Shield Ready' : 'Empty Shield Slot'}
-                  >
-                    <Shield className="w-3.5 h-3.5" />
-                  </span>
-                );
-              })}
+      <LiquidGlassSurface
+        as="section"
+        variant="card"
+        hoverTiltMax={2}
+        className="p-6 sm:p-7"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Server-Verified Growth Telemetry · Zero Self-Reported Streaks</span>
             </div>
-            <div className="text-xs">
-              <p className="font-bold text-slate-900 dark:text-white font-mono tabular-nums">
-                {stats.rest_shields_available} / 2 Rest Shields
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {stats.rest_shields_available >= 2
-                  ? 'Shield bank full'
-                  : `${daysUntilNextShield} active day${daysUntilNextShield === 1 ? '' : 's'} to next shield`}
-              </p>
-            </div>
-          </div>
-
-          {!activeToday ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onGoToStudyProof}
-                className="px-4 py-2 glass-pill-primary text-xs cursor-pointer"
-              >
-                Verify Today via Study Proof
-              </button>
-              <button
-                type="button"
-                onClick={onGoToCircles}
-                className="px-4 py-2 glass-pill-secondary text-xs cursor-pointer"
-              >
-                Join 25m Co-Op Sprint
-              </button>
-            </div>
-          ) : (
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                Today locked in ({todayEntry?.actions_count ?? 1} verified proof
-                {(todayEntry?.actions_count ?? 1) === 1 ? '' : 's'})
-              </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              My Stats &amp; Proof Streak
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Opening the app never extends your streak. Only server-verified proofs—passing a Study Proof quiz, completing a 90s Live Oral Defense, finishing a 25-minute Co-Op Focus Sprint, or receiving a Parent-Verified milestone—count toward your commitment grid.
             </p>
-          )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
+            {/* Rest Shields Bank */}
+            <LiquidGlassSurface variant="subcard" hoverTiltMax={4} className="px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5">
+                  {[0, 1].map((slot) => {
+                    const earned = slot < stats.rest_shields_available;
+                    return (
+                      <span
+                        key={slot}
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center border transition-colors ${
+                          earned
+                            ? 'bg-cyan-500/20 border-cyan-400/50 text-[#0E6B76] dark:text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.32)]'
+                            : 'bg-slate-200/50 dark:bg-white/[0.04] border-slate-300/60 dark:border-white/10 text-slate-400 dark:text-slate-600'
+                        }`}
+                        title={earned ? 'Rest Shield Ready' : 'Empty Shield Slot'}
+                      >
+                        <Shield className="w-3.5 h-3.5" />
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="text-xs">
+                  <p className="font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+                    {stats.rest_shields_available} / 2 Rest Shields
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {stats.rest_shields_available >= 2
+                      ? 'Shield bank full'
+                      : `${daysUntilNextShield} active day${daysUntilNextShield === 1 ? '' : 's'} to next shield`}
+                  </p>
+                </div>
+              </div>
+            </LiquidGlassSurface>
+
+            {!activeToday ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <LiquidGlassSurface
+                  as="button"
+                  variant="primary"
+                  magnetic
+                  onClick={onGoToStudyProof}
+                  className="px-4 py-2 text-xs cursor-pointer"
+                >
+                  Verify Today via Study Proof
+                </LiquidGlassSurface>
+                <LiquidGlassSurface
+                  as="button"
+                  variant="secondary"
+                  magnetic
+                  onClick={onGoToCircles}
+                  className="px-4 py-2 text-xs cursor-pointer"
+                >
+                  Join 25m Co-Op Sprint
+                </LiquidGlassSurface>
+              </div>
+            ) : (
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  Today locked in ({todayEntry?.actions_count ?? 1} verified proof
+                  {(todayEntry?.actions_count ?? 1) === 1 ? '' : 's'})
+                </span>
+              </p>
+            )}
+          </div>
         </div>
-      </section>
+      </LiquidGlassSurface>
 
       {/* 4 Builder Telemetry KPI Cards */}
       <section
@@ -193,100 +207,144 @@ export function ProgressStatsView({
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         {/* KPI 1: Active Proof Streak */}
-        <article className="glass-panel rounded-3xl p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">Active Proof Streak</span>
-            <Flame
-              className={`w-4 h-4 ${
-                stats.current_proof_streak > 0
-                  ? 'text-amber-500 dark:text-amber-400'
-                  : 'text-slate-400'
-              }`}
-            />
+        <LiquidGlassSurface
+          as="article"
+          variant="card"
+          pressable
+          hoverTiltMax={5}
+          pressTiltMax={9}
+          className="p-5"
+        >
+          <div className="flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold">Active Proof Streak</span>
+              <Flame
+                className={`w-4 h-4 ${
+                  stats.current_proof_streak > 0
+                    ? 'text-amber-500 dark:text-amber-400'
+                    : 'text-slate-400'
+                }`}
+              />
+            </div>
+            <div>
+              <p className="font-mono text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.current_proof_streak}d
+              </p>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                Best streak: {stats.best_proof_streak}d · {stats.rest_shields_available} shield
+                {stats.rest_shields_available === 1 ? '' : 's'}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-mono text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-              {stats.current_proof_streak}d
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
-              Best streak: {stats.best_proof_streak}d · {stats.rest_shields_available} shield
-              {stats.rest_shields_available === 1 ? '' : 's'}
-            </p>
-          </div>
-        </article>
+        </LiquidGlassSurface>
 
         {/* KPI 2: Total Days Committed */}
-        <article className="glass-panel rounded-3xl p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">Total Days Committed</span>
-            <Target className="w-4 h-4 text-[#0E6B76] dark:text-sky-400" />
+        <LiquidGlassSurface
+          as="article"
+          variant="card"
+          pressable
+          hoverTiltMax={5}
+          pressTiltMax={9}
+          className="p-5"
+        >
+          <div className="flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold">Total Days Committed</span>
+              <Target className="w-4 h-4 text-[#0E6B76] dark:text-cyan-400" />
+            </div>
+            <div>
+              <p className="font-mono text-3xl font-extrabold text-[#0E6B76] dark:text-cyan-300 tabular-nums">
+                {stats.total_days_committed}d
+              </p>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                Lifetime verified days · Never resets
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-mono text-3xl font-extrabold text-[#0E6B76] dark:text-sky-400 tabular-nums">
-              {stats.total_days_committed}d
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Lifetime verified days · Never resets
-            </p>
-          </div>
-        </article>
+        </LiquidGlassSurface>
 
         {/* KPI 3: Bounce-Back Resilience */}
-        <article className="glass-panel rounded-3xl p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">Bounce-Back Resilience</span>
-            <RefreshCw className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        <LiquidGlassSurface
+          as="article"
+          variant="card"
+          pressable
+          hoverTiltMax={5}
+          pressTiltMax={9}
+          className="p-5"
+        >
+          <div className="flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold">Bounce-Back Resilience</span>
+              <RefreshCw className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div>
+              <p className="font-mono text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {stats.bounce_back_recoveries}
+              </p>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                Weak concepts mastered after retry
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-mono text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {stats.bounce_back_recoveries}
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Weak concepts mastered after retry
-            </p>
-          </div>
-        </article>
+        </LiquidGlassSurface>
 
         {/* KPI 4: Verified Craft & Ripples */}
-        <article className="glass-panel rounded-3xl p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">Concepts &amp; Peer Ripples</span>
-            <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+        <LiquidGlassSurface
+          as="article"
+          variant="card"
+          pressable
+          hoverTiltMax={5}
+          pressTiltMax={9}
+          className="p-5"
+        >
+          <div className="flex flex-col justify-between space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold">Concepts &amp; Peer Ripples</span>
+              <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            </div>
+            <div>
+              <p className="font-mono text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {stats.concepts_mastered_count}
+              </p>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                {stats.coop_sprints_completed} sprints · {stats.projects_shipped} shipped ·{' '}
+                {stats.total_ripples} ripples
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-mono text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-              {stats.concepts_mastered_count}
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
-              {stats.coop_sprints_completed} sprints · {stats.projects_shipped} shipped ·{' '}
-              {stats.total_ripples} ripples
-            </p>
-          </div>
-        </article>
+        </LiquidGlassSurface>
       </section>
 
       {/* 365-Day Proof Grid Heatmap */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              365-Day Proof Grid
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Hover or focus any day cell to inspect verified study proofs, oral defenses, Co-Op sprints, and Rest-Shielded days.
-            </p>
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-4">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                365-Day Proof Grid
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Hover or focus any day cell to inspect verified study proofs, oral defenses, Co-Op sprints, and Rest-Shielded days.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+              UTC Verified Calendar
+            </span>
           </div>
-          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-            UTC Verified Calendar
-          </span>
-        </div>
 
-        <ProofHeatmap dailyActivity={stats.daily_activity} />
-      </section>
+          <ProofHeatmap dailyActivity={stats.daily_activity} />
+        </div>
+      </LiquidGlassSurface>
 
       {/* Skill Balance Breakdown + Co-Op / Recovery Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+        <LiquidGlassSurface
+          as="section"
+          variant="card"
+          hoverTiltMax={2}
+          className="lg:col-span-7 p-6 sm:p-8"
+        >
+          <div className="space-y-6">
           <div className="border-b border-slate-200/70 dark:border-white/10 pb-4">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               Skill Balance Breakdown
@@ -373,55 +431,63 @@ export function ProgressStatsView({
               ))}
             </div>
           </div>
-        </section>
+          </div>
+        </LiquidGlassSurface>
 
         {/* How Proof Streak & Rest Shields Work */}
-        <section className="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
-          <div className="border-b border-slate-200/70 dark:border-white/10 pb-4">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              Streak &amp; Rest Shield Rules
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Built for deep offline growth—never anxiety or fake screen-time check-ins.
-            </p>
-          </div>
+        <LiquidGlassSurface
+          as="section"
+          variant="card"
+          hoverTiltMax={2}
+          className="lg:col-span-5 p-6 sm:p-8"
+        >
+          <div className="space-y-5">
+            <div className="border-b border-slate-200/70 dark:border-white/10 pb-4">
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Streak &amp; Rest Shield Rules
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Built for deep offline growth—never anxiety or fake screen-time check-ins.
+              </p>
+            </div>
 
-          <ul className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-            <li className="glass-subcard rounded-2xl p-3.5 flex items-start gap-3">
-              <Sparkles className="w-4 h-4 text-[#0EA5E9] shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-900 dark:text-white">
-                  4 Server-Verified Triggers
-                </p>
-                <p className="mt-0.5">
-                  Pass a Study Proof quiz, complete a 90s Live Oral Defense, finish a 25-min Co-Op Sprint, or earn a Parent-Verified milestone.
-                </p>
-              </div>
-            </li>
-            <li className="glass-subcard rounded-2xl p-3.5 flex items-start gap-3">
-              <Shield className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-900 dark:text-white">
-                  Automatic Rest Shields (Max 2)
-                </p>
-                <p className="mt-0.5">
-                  Earn +1 Rest Shield every 5 consecutive active days. Miss a busy exam or family day? 1 shield automatically protects your streak and marks the day silver on your Proof Grid.
-                </p>
-              </div>
-            </li>
-            <li className="glass-subcard rounded-2xl p-3.5 flex items-start gap-3">
-              <Users className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-900 dark:text-white">
-                  Zero Public Leaderboards
-                </p>
-                <p className="mt-0.5">
-                  Your Proof Streak is private to you and your Parent Trust Hub—Circles only celebrate collective team momentum.
-                </p>
-              </div>
-            </li>
-          </ul>
-        </section>
+            <ul className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
+              <li className="liquid-glass-sub rounded-[20px] p-3.5 flex items-start gap-3">
+                <Sparkles className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    4 Server-Verified Triggers
+                  </p>
+                  <p className="mt-0.5">
+                    Pass a Study Proof quiz, complete a 90s Live Oral Defense, finish a 25-min Co-Op Sprint, or earn a Parent-Verified milestone.
+                  </p>
+                </div>
+              </li>
+              <li className="liquid-glass-sub rounded-[20px] p-3.5 flex items-start gap-3">
+                <Shield className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    Automatic Rest Shields (Max 2)
+                  </p>
+                  <p className="mt-0.5">
+                    Earn +1 Rest Shield every 5 consecutive active days. Miss a busy exam or family day? 1 shield automatically protects your streak and marks the day silver on your Proof Grid.
+                  </p>
+                </div>
+              </li>
+              <li className="liquid-glass-sub rounded-[20px] p-3.5 flex items-start gap-3">
+                <Users className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    Zero Public Leaderboards
+                  </p>
+                  <p className="mt-0.5">
+                    Your Proof Streak is private to you and your Parent Trust Hub—Circles only celebrate collective team momentum.
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </LiquidGlassSurface>
       </div>
     </div>
   );

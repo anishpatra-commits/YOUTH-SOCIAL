@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type { AchievementRecord, StudyPostRecord } from '../lib/studyStorage';
 import { ProofCrestSvg } from './ProofCrestSvg';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 export function TeenAchievementsPanel() {
   const { user } = useAuth();
@@ -64,17 +65,17 @@ export function TeenAchievementsPanel() {
     <div className="space-y-8">
       {/* Compact Verification Ladder Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-panel rounded-3xl p-5">
+        <LiquidGlassSurface variant="card" pressable hoverTiltMax={5} pressTiltMax={9} className="p-5">
           <p className="text-xs text-slate-500 dark:text-slate-400">AI-Demonstrated Badges</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0E6B76] dark:text-sky-400 tabular-nums">
+          <p className="mt-1.5 font-mono text-2xl font-bold text-[#0E6B76] dark:text-cyan-300 tabular-nums">
             {demonstratedCount}
           </p>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Awaiting 1-click parent verification
           </p>
-        </div>
+        </LiquidGlassSurface>
 
-        <div className="glass-panel rounded-3xl p-5">
+        <LiquidGlassSurface variant="card" pressable hoverTiltMax={5} pressTiltMax={9} className="p-5">
           <p className="text-xs text-slate-500 dark:text-slate-400">Parent-Verified Milestones</p>
           <p className="mt-1.5 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
             {parentVerifiedCount}
@@ -82,9 +83,9 @@ export function TeenAchievementsPanel() {
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Confirmed by your linked parent
           </p>
-        </div>
+        </LiquidGlassSurface>
 
-        <div className="glass-panel rounded-3xl p-5">
+        <LiquidGlassSurface variant="card" pressable hoverTiltMax={5} pressTiltMax={9} className="p-5">
           <p className="text-xs text-slate-500 dark:text-slate-400">Safe Study Reflections</p>
           <p className="mt-1.5 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
             {posts.length}
@@ -92,11 +93,11 @@ export function TeenAchievementsPanel() {
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             Cleared by Decisions API Safety Shield
           </p>
-        </div>
+        </LiquidGlassSurface>
       </div>
 
       {/* Achievements List */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -188,10 +189,10 @@ export function TeenAchievementsPanel() {
             })}
           </div>
         )}
-      </section>
+      </LiquidGlassSurface>
 
       {/* Saved Study Reflection Posts */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6 sm:p-8">
         <div className="pb-4 border-b border-slate-200/70 dark:border-white/10">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#0E6B76] dark:text-sky-400" />
@@ -229,7 +230,7 @@ export function TeenAchievementsPanel() {
             ))}
           </div>
         )}
-      </section>
+      </LiquidGlassSurface>
     </div>
   );
 }

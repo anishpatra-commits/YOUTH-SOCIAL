@@ -45,6 +45,7 @@ import {
   syncPortfolioStats,
   type CircleMomentumDoc,
 } from '../lib/statsStorage';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface ModerateResponse {
   decision: 'approved' | 'held' | 'blocked_pii' | 'crisis_escalation';
@@ -487,121 +488,132 @@ export function CirclesView() {
   return (
     <div className="space-y-8">
       {/* Header + Age-Band Separation Control */}
-      <div className="glass-panel rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
-            <Lock className="w-3.5 h-3.5" />
-            <span>Private Age-Banded Circles · Zero Open DMs</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            Circles &amp; Zero-DM Co-Op Focus Rooms
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Age cohorts are strictly separated (14–15 vs 16–17). Every project update strips EXIF/GPS metadata and passes Gemini Decisions pre-moderation before publishing.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-          <div
-            role="group"
-            aria-label="Age Band Cohort Switcher"
-            className="flex items-center p-1 glass-subcard rounded-full"
-          >
-            {(['14-15', '16-17'] as CircleAgeBand[]).map((band) => (
-              <button
-                key={band}
-                type="button"
-                onClick={() => void setAgeBand(band)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  activeBand === band
-                    ? 'bg-white dark:bg-sky-500/20 text-[#0E6B76] dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
-                }`}
-              >
-                Ages {band}
-              </button>
-            ))}
+      <LiquidGlassSurface variant="card" hoverTiltMax={1.5} className="p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Private Age-Banded Circles · Zero Open DMs</span>
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Circles &amp; Zero-DM Co-Op Focus Rooms
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Age cohorts are strictly separated (14–15 vs 16–17). Every project update strips EXIF/GPS metadata and passes Gemini Decisions pre-moderation before publishing.
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setComposerOpen((o) => !o);
-              setPostResult(null);
-              setPostError(null);
-            }}
-            className="px-4 py-2.5 glass-pill-primary text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{composerOpen ? 'Close Update Composer' : 'Post Project Update'}</span>
-          </button>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+            <div
+              role="group"
+              aria-label="Age Band Cohort Switcher"
+              className="flex items-center p-1 liquid-glass-sub rounded-full"
+            >
+              {(['14-15', '16-17'] as CircleAgeBand[]).map((band) => (
+                <button
+                  key={band}
+                  type="button"
+                  onClick={() => void setAgeBand(band)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    activeBand === band
+                      ? 'bg-white dark:bg-cyan-500/20 text-[#0E6B76] dark:text-cyan-200 shadow-sm border border-slate-200/80 dark:border-cyan-400/35'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
+                  }`}
+                >
+                  Ages {band}
+                </button>
+              ))}
+            </div>
+
+            <LiquidGlassSurface
+              as="button"
+              variant="primary"
+              magnetic
+              onClick={() => {
+                setComposerOpen((o) => !o);
+                setPostResult(null);
+                setPostError(null);
+              }}
+              className="px-4 py-2.5 text-xs cursor-pointer whitespace-nowrap"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{composerOpen ? 'Close Update Composer' : 'Post Project Update'}</span>
+            </LiquidGlassSurface>
+          </div>
         </div>
-      </div>
+      </LiquidGlassSurface>
 
       {/* Private Circle Selector for Active Age Band */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {bandCircles.map((circle) => {
           const isSelected = circle.circle_id === activeCircle.circle_id;
           return (
-            <button
+            <LiquidGlassSurface
               key={circle.circle_id}
-              type="button"
+              as="button"
+              variant="card"
+              pressable
+              hoverTiltMax={4}
+              pressTiltMax={8}
               onClick={() => setSelectedCircleId(circle.circle_id)}
-              className={`text-left p-5 rounded-3xl border transition-all cursor-pointer ${
-                isSelected
-                  ? 'glass-panel border-[#0EA5E9]/60 bg-sky-500/12 dark:bg-sky-500/12 ring-1 ring-[#0EA5E9]/30'
-                  : 'glass-panel hover:-translate-y-0.5 hover:border-sky-400/35'
+              className={`p-5 text-left cursor-pointer ${
+                isSelected ? 'ring-1 ring-cyan-400/45 bg-cyan-500/[0.08]' : ''
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400">
-                  Private Circle · Ages {circle.age_band}
-                </span>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {isSelected ? 'Active Circle' : 'Switch'}
-                </span>
+              <div className="w-full text-left space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
+                    Private Circle · Ages {circle.age_band}
+                  </span>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {isSelected ? 'Active Circle' : 'Switch'}
+                  </span>
+                </div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">{circle.name}</h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{circle.description}</p>
               </div>
-              <h2 className="mt-1 text-base font-bold text-slate-900 dark:text-white">{circle.name}</h2>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{circle.description}</p>
-            </button>
+            </LiquidGlassSurface>
           );
         })}
       </div>
 
       {/* Shared Circle Momentum (Single Collective Bar — Zero Individual Rankings) */}
-      <section className="glass-panel rounded-3xl px-6 py-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-            <Sparkles className="w-4 h-4 text-[#0EA5E9]" />
-            <span>Shared Circle Momentum · {activeCircle.name}</span>
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="px-6 py-4">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+              <Sparkles className="w-4 h-4 text-cyan-400" />
+              <span>Shared Circle Momentum · {activeCircle.name}</span>
+            </div>
+            <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+              {circleMomentum?.weekly_verified_proofs ?? 0} / {circleMomentum?.weekly_goal ?? 25} verified proofs this week
+            </span>
           </div>
-          <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">
-            {circleMomentum?.weekly_verified_proofs ?? 0} / {circleMomentum?.weekly_goal ?? 25} verified proofs this week
-          </span>
+          <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#0E6B76] via-[#06B6D4] to-emerald-400 transition-all duration-500"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round(
+                    ((circleMomentum?.weekly_verified_proofs ?? 0) /
+                      Math.max(1, circleMomentum?.weekly_goal ?? 25)) *
+                      100
+                  )
+                )}%`,
+              }}
+            />
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Collective team momentum only—no individual member rankings or comparison leaderboards.
+          </p>
         </div>
-        <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#0E6B76] via-[#0EA5E9] to-amber-400 transition-all duration-500"
-            style={{
-              width: `${Math.min(
-                100,
-                Math.round(
-                  ((circleMomentum?.weekly_verified_proofs ?? 0) /
-                    Math.max(1, circleMomentum?.weekly_goal ?? 25)) *
-                    100
-                )
-              )}%`,
-            }}
-          />
-        </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Collective team momentum only—no individual member rankings or comparison leaderboards.
-        </p>
-      </section>
+      </LiquidGlassSurface>
 
       {/* Pre-Moderated Project Update Composer */}
       {composerOpen && (
-        <section className="glass-panel rounded-3xl p-6 space-y-5">
+        <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6">
+          <div className="space-y-5">
           <div className="flex items-start justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
             <div>
               <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400 flex items-center gap-1.5">
@@ -812,13 +824,14 @@ export function CirclesView() {
               )}
             </div>
           )}
-        </section>
+          </div>
+        </LiquidGlassSurface>
       )}
 
       {/* Main Split: Left = 25-Min Zero-DM Co-Op Focus Room, Right = Moderated Circle Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Zero-DM Co-Op Focus Room (Midnight Observatory Chamber) */}
-        <section className="lg:col-span-5 bg-[#070C1A]/95 backdrop-blur-2xl text-slate-100 border border-slate-800 dark:border-white/15 rounded-3xl p-6 space-y-5 shadow-[0_24px_60px_rgba(2,6,23,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]">
+        <section className="lg:col-span-5 bg-[#060914]/92 backdrop-blur-2xl text-slate-100 border border-slate-800 dark:border-white/15 rounded-[28px] p-6 space-y-5 shadow-[0_24px_60px_rgba(2,6,23,0.5),inset_0_1px_0_rgba(255,255,255,0.2)]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
@@ -1037,62 +1050,69 @@ export function CirclesView() {
           ) : (
             <div className="space-y-4">
               {circleFeedProjects.map((proj) => (
-                <article
+                <LiquidGlassSurface
                   key={proj.id}
-                  className="glass-panel rounded-3xl p-6 space-y-3 transition-transform duration-200 hover:-translate-y-0.5"
+                  as="article"
+                  variant="card"
+                  pressable
+                  hoverTiltMax={3.5}
+                  pressTiltMax={6}
+                  className="p-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#0E6B76] dark:text-sky-400">{proj.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>by {proj.author_handle}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono">Effort Tier {proj.effort_tier}/3</span>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#0E6B76] dark:text-cyan-400">{proj.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>by {proj.author_handle}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">Effort Tier {proj.effort_tier}/3</span>
+                      </div>
+                      {proj.has_verified_image && (
+                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          Photo verified · {proj.exif_bytes_stripped}B EXIF stripped
+                        </span>
+                      )}
                     </div>
-                    {proj.has_verified_image && (
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        Photo verified · {proj.exif_bytes_stripped}B EXIF stripped
-                      </span>
+
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{proj.title}</h3>
+                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{proj.caption}</p>
+
+                    {proj.forkable_steps.length > 0 && (
+                      <div className="liquid-glass-sub rounded-[20px] p-3.5 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          Process Steps
+                        </p>
+                        <ol className="list-decimal list-inside space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          {proj.forkable_steps.map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
                     )}
-                  </div>
 
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{proj.title}</h3>
-                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{proj.caption}</p>
-
-                  {proj.forkable_steps.length > 0 && (
-                    <div className="glass-subcard rounded-2xl p-3.5 space-y-1.5">
-                      <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                        Process Steps
-                      </p>
-                      <ol className="list-decimal list-inside space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
-                        {proj.forkable_steps.map((step, i) => (
-                          <li key={i}>{step}</li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
-
-                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 dark:border-white/10">
-                    <button
-                      type="button"
-                      disabled={rippledIds.has(proj.id)}
-                      onClick={() => void handleRipple(proj.id)}
-                      className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                        rippledIds.has(proj.id)
-                          ? 'bg-sky-500/15 border-sky-500/35 text-[#0E6B76] dark:text-sky-300'
-                          : 'glass-subcard text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>
-                        {rippledIds.has(proj.id) ? 'Inspired Ripple Sent' : 'You Inspired Me (+1 Ripple)'}
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 dark:border-white/10">
+                      <button
+                        type="button"
+                        disabled={rippledIds.has(proj.id)}
+                        onClick={() => void handleRipple(proj.id)}
+                        className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                          rippledIds.has(proj.id)
+                            ? 'bg-cyan-500/15 border-cyan-500/35 text-[#0E6B76] dark:text-cyan-300'
+                            : 'liquid-glass-sub text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>
+                          {rippledIds.has(proj.id) ? 'Inspired Ripple Sent' : 'You Inspired Me (+1 Ripple)'}
+                        </span>
+                      </button>
+                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {proj.ripple_count} ripple{proj.ripple_count === 1 ? '' : 's'}
                       </span>
-                    </button>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                      {proj.ripple_count} ripple{proj.ripple_count === 1 ? '' : 's'}
-                    </span>
+                    </div>
                   </div>
-                </article>
+                </LiquidGlassSurface>
               ))}
             </div>
           )}

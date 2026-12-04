@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type { SafetyCaseRecord } from '../lib/studyStorage';
 import { reviewHeldSafetyCase, type CircleProjectDoc } from '../lib/sprint3Storage';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 export function AdminSafetyQueueView() {
   const { user } = useAuth();
@@ -78,24 +79,26 @@ export function AdminSafetyQueueView() {
 
   return (
     <div className="space-y-8">
-      <div className="glass-panel rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Human Safety Console · Decisions API Escalation Queue</span>
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
-            Admin Safety Queue
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Inspect held circle updates flagged for medium/uncertain risk, verify context, and approve or reject publication.
-          </p>
-        </div>
+      <LiquidGlassSurface variant="card" hoverTiltMax={1.5} className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Human Safety Console · Decisions API Escalation Queue</span>
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Admin Safety Queue
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Inspect held circle updates flagged for medium/uncertain risk, verify context, and approve or reject publication.
+            </p>
+          </div>
 
-        <div className="px-4 py-2.5 rounded-2xl glass-subcard text-xs text-slate-700 dark:text-slate-200 font-mono tabular-nums shrink-0">
-          Pending Holds: <strong className="text-indigo-700 dark:text-indigo-300">{pendingQueue.length}</strong>
+          <div className="px-4 py-2.5 rounded-[20px] liquid-glass-sub text-xs text-slate-700 dark:text-slate-200 font-mono tabular-nums shrink-0">
+            Pending Holds: <strong className="text-indigo-700 dark:text-indigo-300">{pendingQueue.length}</strong>
+          </div>
         </div>
-      </div>
+      </LiquidGlassSurface>
 
       {notice && (
         <div className="p-4 rounded-2xl bg-emerald-500/12 border border-emerald-500/35 text-xs text-emerald-900 dark:text-emerald-200">
@@ -104,7 +107,8 @@ export function AdminSafetyQueueView() {
       )}
 
       {/* Held Queue */}
-      <section className="glass-panel rounded-3xl p-6 space-y-4">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6">
+        <div className="space-y-4">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white border-b border-slate-200/70 dark:border-white/10 pb-3">
           Held Updates Awaiting Review
         </h2>
@@ -202,10 +206,12 @@ export function AdminSafetyQueueView() {
             })}
           </div>
         )}
-      </section>
+        </div>
+      </LiquidGlassSurface>
 
       {/* Immutable Audit History */}
-      <section className="glass-panel rounded-3xl p-6 space-y-3">
+      <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6">
+        <div className="space-y-3">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white border-b border-slate-200/70 dark:border-white/10 pb-3">
           Recent Moderation Audit Log
         </h2>
@@ -236,7 +242,8 @@ export function AdminSafetyQueueView() {
             ))}
           </div>
         )}
-      </section>
+        </div>
+      </LiquidGlassSurface>
     </div>
   );
 }

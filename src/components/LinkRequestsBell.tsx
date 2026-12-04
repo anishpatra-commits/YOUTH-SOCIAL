@@ -81,23 +81,23 @@ export function LinkRequestsBell() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Link Requests"
         title="Link Requests from Parents or Schools"
-        className={`relative px-2.5 py-1.5 rounded-full glass-subcard text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all ${
+        className={`relative px-2.5 py-1.5 rounded-full glass-subcard text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ${
           pendingRequests.length > 0
-            ? 'border-sky-400/50 text-[#0E6B76] dark:text-sky-300 shadow-[0_0_16px_rgba(14,165,233,0.25)]'
+            ? 'border-cyan-400/55 text-[#0E6B76] dark:text-cyan-300 shadow-[0_0_18px_rgba(6,182,212,0.28)]'
             : 'text-slate-700 dark:text-slate-200'
         }`}
       >
         <Bell className="w-3.5 h-3.5" />
         <span className="hidden xl:inline">Requests</span>
         {pendingRequests.length > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-[#0EA5E9] text-white font-mono text-[10px] font-bold leading-none tabular-nums">
+          <span className="px-1.5 py-0.5 rounded-full bg-cyan-500 text-white font-mono text-[10px] font-bold leading-none tabular-nums">
             {pendingRequests.length}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed sm:absolute right-4 sm:right-0 top-20 sm:top-12 w-[calc(100vw-2rem)] sm:w-96 glass-panel rounded-3xl p-5 shadow-2xl z-50 space-y-4">
+        <div className="fixed sm:absolute right-4 sm:right-0 top-20 sm:top-12 w-[calc(100vw-2rem)] sm:w-96 glass-modal liquid-specular-rim p-5 shadow-2xl z-50 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -110,7 +110,7 @@ export function LinkRequestsBell() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="p-1 rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-500 cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

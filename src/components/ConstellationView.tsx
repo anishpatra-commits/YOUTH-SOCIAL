@@ -35,6 +35,7 @@ import {
   type AchievementRecord,
 } from '../lib/studyStorage';
 import { ProofCrestSvg } from './ProofCrestSvg';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 
 interface ConstellationViewProps {
   onGoToStudyProof: () => void;
@@ -378,54 +379,60 @@ export function ConstellationView({
   return (
     <div className="space-y-6">
       {/* Constellation Header */}
-      <div className="glass-panel rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print-hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            My Knowledge Constellation
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
-            {nodes.length} verified star{nodes.length === 1 ? '' : 's'} ·{' '}
-            {edges.length} semantic link{edges.length === 1 ? '' : 's'} ·{' '}
-            {freshCount} bright · {refreshNeededCount} needing refresh
-          </p>
+      <LiquidGlassSurface variant="card" hoverTiltMax={1.5} className="p-6 print-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              My Knowledge Constellation
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+              {nodes.length} verified star{nodes.length === 1 ? '' : 's'} ·{' '}
+              {edges.length} semantic link{edges.length === 1 ? '' : 's'} ·{' '}
+              {freshCount} bright · {refreshNeededCount} needing refresh
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <LiquidGlassSurface
+              as="button"
+              variant="primary"
+              magnetic
+              onClick={handleOpenGrowthPassport}
+              className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export Growth Passport</span>
+            </LiquidGlassSurface>
+
+            <LiquidGlassSurface
+              as="button"
+              variant="secondary"
+              magnetic
+              onClick={() => setDrawerOpen(true)}
+              className="px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
+            >
+              <Award className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+              <span>Proof Artifacts Drawer ({achievements.length})</span>
+            </LiquidGlassSurface>
+
+            <button
+              type="button"
+              onClick={() => setPreviewRefreshState((v) => !v)}
+              className={`px-3.5 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                previewRefreshState
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'liquid-glass-sub text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1]'
+              }`}
+            >
+              {previewRefreshState ? 'Previewing Refresh Reminders' : 'Preview Spaced-Repetition Dimming'}
+            </button>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleOpenGrowthPassport}
-            className="px-4 py-2 glass-pill-primary text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <FileDown className="w-3.5 h-3.5" />
-            <span>Export Growth Passport</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="px-4 py-2 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Award className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            <span>Proof Artifacts Drawer ({achievements.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPreviewRefreshState((v) => !v)}
-            className={`px-3.5 py-2 rounded-full border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              previewRefreshState
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                : 'glass-subcard text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.1]'
-            }`}
-          >
-            {previewRefreshState ? 'Previewing Refresh Reminders' : 'Preview Spaced-Repetition Dimming'}
-          </button>
-        </div>
-      </div>
+      </LiquidGlassSurface>
 
       {/* Main Split: Deep Observatory Canvas + Concept Details Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-8 bg-[#070C1A]/95 backdrop-blur-2xl border border-slate-800 dark:border-white/15 rounded-3xl overflow-hidden flex flex-col shadow-[0_24px_60px_rgba(2,6,23,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]">
+        <div className="lg:col-span-8 bg-[#060914]/92 backdrop-blur-2xl border border-slate-800 dark:border-white/15 rounded-[28px] overflow-hidden flex flex-col shadow-[0_24px_60px_rgba(2,6,23,0.5),inset_0_1px_0_rgba(255,255,255,0.2)]">
           {/* Observatory Toolbar */}
           <div className="px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-300">
             <div className="flex flex-wrap items-center gap-4">
@@ -619,7 +626,12 @@ export function ConstellationView({
         </div>
 
         {/* Selected Star Side Panel */}
-        <aside className="lg:col-span-4 glass-panel rounded-3xl p-6 flex flex-col justify-between space-y-6">
+        <LiquidGlassSurface
+          variant="card"
+          hoverTiltMax={2}
+          className="lg:col-span-4 p-6 flex flex-col justify-between"
+        >
+          <div className="flex flex-col justify-between h-full space-y-6">
           {!selectedItem ? (
             <div className="my-auto text-center space-y-2 py-8">
               <Compass className="w-7 h-7 text-slate-400 dark:text-slate-500 mx-auto" />
@@ -723,18 +735,22 @@ export function ConstellationView({
                     <span>{refreshSuccess}</span>
                   </p>
                 )}
-                <button
+                <LiquidGlassSurface
+                  as="button"
                   type="submit"
+                  variant="primary"
+                  magnetic
                   disabled={refreshing || recallNote.trim().length < 8}
-                  className="w-full py-2.5 px-4 glass-pill-primary text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-4 text-xs cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                   <span>{refreshing ? 'Refreshing...' : 'Complete 2-Min Refresh'}</span>
-                </button>
+                </LiquidGlassSurface>
               </form>
             </>
           )}
-        </aside>
+          </div>
+        </LiquidGlassSurface>
       </div>
 
       {/* Bespoke Proof Artifacts Drawer with Collectible Shimmer Crest Frames */}
@@ -743,9 +759,9 @@ export function ConstellationView({
           role="dialog"
           aria-modal="true"
           aria-label="Proof Artifacts Drawer"
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex justify-end"
+          className="fixed inset-0 z-50 bg-[#04060D]/80 backdrop-blur-xl flex justify-end"
         >
-          <div className="w-full max-w-md glass-modal h-full border-l border-slate-200/80 dark:border-white/15 flex flex-col text-slate-900 dark:text-slate-100">
+          <div className="w-full max-w-md glass-modal liquid-specular-rim h-full border-l border-slate-200/80 dark:border-white/15 flex flex-col text-slate-900 dark:text-slate-100">
             <div className="p-6 border-b border-slate-200/70 dark:border-white/10 flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400 flex items-center gap-1.5">
@@ -863,9 +879,9 @@ export function ConstellationView({
           role="dialog"
           aria-modal="true"
           aria-label="Verifiable Growth Passport"
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto print-passport-surface"
+          className="fixed inset-0 z-50 bg-[#04060D]/80 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto print-passport-surface"
         >
-          <div className="w-full max-w-3xl glass-modal print:bg-white print:text-slate-900 rounded-3xl overflow-hidden my-auto text-slate-900 dark:text-slate-100">
+          <div className="w-full max-w-3xl glass-modal liquid-specular-rim print:bg-white print:text-slate-900 rounded-[28px] overflow-hidden my-auto text-slate-900 dark:text-slate-100">
             {/* Modal Controls (hidden on print) */}
             <div className="px-6 py-4 glass-subcard border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 print-hidden">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">

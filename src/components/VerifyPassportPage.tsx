@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Award, CheckCircle2, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { getVerifiedPassportByHash, type VerifiedPassportDoc } from '../lib/sprint3Storage';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 import { ProofCrestSvg } from './ProofCrestSvg';
 
 interface VerifyPassportPageProps {
@@ -46,25 +47,26 @@ export function VerifyPassportPage({ hash, onBackHome }: VerifyPassportPageProps
   }, [cleanHash, isValidFormat]);
 
   return (
-    <div className="min-h-screen text-[#0F172A] dark:text-slate-100 flex flex-col">
+    <div className="min-h-screen text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
       <div className="px-4 sm:px-6 pt-3">
-        <header className="max-w-4xl mx-auto glass-panel rounded-2xl px-5 h-16 flex items-center justify-between gap-4">
-          <span className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <header className="max-w-4xl mx-auto liquid-glass-dock liquid-specular-rim rounded-full px-5 h-14 flex items-center justify-between gap-4">
+          <span className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
             ProofCraft Verify
           </span>
-          <button
-            type="button"
+          <LiquidGlassSurface
+            as="button"
+            variant="secondary"
             onClick={onBackHome}
-            className="px-4 py-2 glass-pill-secondary text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-1.5 text-xs cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to ProofCraft</span>
-          </button>
+          </LiquidGlassSurface>
         </header>
       </div>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
-        <div className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+        <LiquidGlassSurface variant="card" hoverTiltMax={2.5} className="p-6 sm:p-8 space-y-6">
           <div className="space-y-1 border-b border-slate-200/70 dark:border-white/10 pb-5">
             <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4" />
@@ -169,7 +171,7 @@ export function VerifyPassportPage({ hash, onBackHome }: VerifyPassportPageProps
               </div>
             </div>
           )}
-        </div>
+        </LiquidGlassSurface>
       </main>
     </div>
   );
