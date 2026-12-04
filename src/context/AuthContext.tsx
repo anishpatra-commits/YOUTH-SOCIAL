@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -10,8 +10,8 @@ import {
   getDoc,
   onSnapshot,
   serverTimestamp,
-  setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -20,35 +20,74 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
+import {
+  checkHandleAvailable,
+  normalizeHandleInput,
+  sha256BrowserHex,
+  type AccountRole,
+} from '../lib/linkStorage';
 import type { DemoRole } from '../lib/studyStorage';
 
 export interface UserProfile {
   uid: string;
+  full_name: string;
+  id_name: string;
   display_handle: string;
-  age_band: '14-15' | '16-17' | 'parent_guardian';
+  email: string;
+  role: AccountRole;
+  age_band: '14-15' | '16-17' | 'parent_guardian' | 'educator';
+  institution_name: string;
+  school_code: string;
+  onboarding_complete: boolean;
   active_demo_role: DemoRole;
   consent_state: 'demo_verified' | 'pending' | 'verified';
+}
+
+export interface OnboardingSubmission {
+  fullName: string;
+  idName: string;
+  role: AccountRole;
+  ageBand?: '14-15' | '16-17';
+  institutionName?: string;
+  schoolCode?: string;
 }
 
 interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
+  needsOnboarding: boolean;
+  isLocalDemoEnabled: boolean;
   loading: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   switchDemoRole: (role: DemoRole) => Promise<void>;
   setAgeBand: (ageBand: '14-15' | '16-17') => Promise<void>;
+  completeOnboarding: (payload: OnboardingSubmission) => Promise<void>;
+  checkHandleAvailability: (rawHandle: string) => Promise<{
+    normalized: string;
+    valid: boolean;
+    available: boolean;
+    reason?: string;
+  }>;
   getIdToken: () => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function computeIsLocalDemoEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return import.meta.env.DEV || host === 'localhost' || host === '127.0.0.1';
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const isLocalDemoEnabled = useMemo(() => computeIsLocalDemoEnabled(), []);
 
   useEffect(() => {
     let unsubProfile: (() => void) | undefined;
@@ -64,58 +103,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!nextUser) {
         setProfile(null);
+        setNeedsOnboarding(false);
         setLoading(false);
         return;
       }
 
-      try {
-        const userRef = doc(db, 'users', nextUser.uid);
-        const userSnap = await getDoc(userRef);
-        if (!userSnap.exists()) {
-          const fallbackHandle =
-            nextUser.displayName?.trim().split(/\s+/)[0]?.slice(0, 60) || 'Learner';
-          await setDoc(userRef, {
-            uid: nextUser.uid,
-            display_handle: fallbackHandle,
-            age_band: '14-15',
-            active_demo_role: 'teen',
-            consent_state: 'demo_verified',
-            created_at: serverTimestamp(),
-            updated_at: serverTimestamp(),
-          });
-        }
+      setLoading(true);
+      const userRef = doc(db, 'users', nextUser.uid);
 
-        const familyLinkId = `${nextUser.uid}_family`;
-        const linkRef = doc(db, 'parent_links', familyLinkId);
-        const linkSnap = await getDoc(linkRef);
-        if (!linkSnap.exists()) {
-          await setDoc(linkRef, {
-            parent_id: nextUser.uid,
-            teen_id: nextUser.uid,
-            relationship_status: 'verified',
-            demo_mode: true,
-            verified_at: serverTimestamp(),
-            created_at: serverTimestamp(),
-          });
-        }
-
-        unsubProfile = onSnapshot(
-          userRef,
-          (snap) => {
-            if (snap.exists()) {
-              setProfile(snap.data() as UserProfile);
-            }
+      unsubProfile = onSnapshot(
+        userRef,
+        (snap) => {
+          if (!snap.exists()) {
+            setProfile(null);
+            setNeedsOnboarding(true);
             setLoading(false);
-          },
-          (error) => {
-            handleFirestoreError(error, OperationType.GET, `users/${nextUser.uid}`);
+            return;
           }
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unable to initialize workspace.';
-        setAuthError(msg);
-        setLoading(false);
-      }
+          const data = snap.data() as Partial<UserProfile>;
+          const isComplete =
+            data.onboarding_complete === true &&
+            typeof data.id_name === 'string' &&
+            data.id_name.length >= 3 &&
+            (data.role === 'student' || data.role === 'parent' || data.role === 'school');
+
+          if (!isComplete) {
+            setProfile(data as UserProfile);
+            setNeedsOnboarding(true);
+            setLoading(false);
+            return;
+          }
+
+          setProfile(data as UserProfile);
+          setNeedsOnboarding(false);
+          setLoading(false);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.GET, `users/${nextUser.uid}`);
+          setLoading(false);
+        }
+      );
     });
 
     return () => {
@@ -138,8 +165,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await firebaseSignOut(auth);
   };
 
+  const completeOnboarding = async (payload: OnboardingSubmission) => {
+    if (!user) throw new Error('Please sign in first.');
+    const fullName = payload.fullName.trim().slice(0, 80);
+    if (!fullName) {
+      throw new Error('Please enter your Full Name.');
+    }
+
+    const cleanHandle = normalizeHandleInput(payload.idName);
+    const handleCheck = await checkHandleAvailable(cleanHandle);
+    if (!handleCheck.valid || !handleCheck.available) {
+      throw new Error(handleCheck.reason || 'That ID Name is unavailable.');
+    }
+
+    const userEmail = (user.email || '').trim().toLowerCase();
+    if (!userEmail) {
+      throw new Error('A verified Google email address is required.');
+    }
+    const emailHash = await sha256BrowserHex(userEmail);
+
+    const role = payload.role;
+    const ageBand: UserProfile['age_band'] =
+      role === 'student'
+        ? payload.ageBand === '16-17'
+          ? '16-17'
+          : '14-15'
+        : role === 'parent'
+        ? 'parent_guardian'
+        : 'educator';
+
+    const institutionName =
+      role === 'school' ? (payload.institutionName || '').trim().slice(0, 120) : '';
+    const schoolCode = role === 'school' ? (payload.schoolCode || '').trim().slice(0, 40) : '';
+    if (role === 'school' && !institutionName) {
+      throw new Error('Please enter your Institution or School Name.');
+    }
+
+    const defaultDemoRole: DemoRole =
+      role === 'student' ? 'teen' : role === 'parent' ? 'parent' : 'school';
+
+    const userRef = doc(db, 'users', user.uid);
+    const existingSnap = await getDoc(userRef);
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'handles', cleanHandle), {
+      handle: cleanHandle,
+      owner_id: user.uid,
+      role,
+      full_name: fullName,
+      age_band: ageBand,
+      created_at: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'email_directory', emailHash), {
+      email_hash: emailHash,
+      owner_id: user.uid,
+      id_name: cleanHandle,
+      role,
+      full_name: fullName,
+      created_at: serverTimestamp(),
+    });
+
+    const userPayload = {
+      uid: user.uid,
+      full_name: fullName,
+      id_name: cleanHandle,
+      display_handle: `@${cleanHandle}`,
+      email: userEmail.slice(0, 160),
+      role,
+      age_band: ageBand,
+      institution_name: institutionName,
+      school_code: schoolCode,
+      onboarding_complete: true,
+      active_demo_role: defaultDemoRole,
+      consent_state: role === 'student' ? 'demo_verified' : 'verified',
+      updated_at: serverTimestamp(),
+    };
+
+    if (existingSnap.exists()) {
+      batch.update(userRef, userPayload);
+    } else {
+      batch.set(userRef, {
+        ...userPayload,
+        created_at: serverTimestamp(),
+      });
+    }
+
+    // Only provision self-preview family link for Students in local dev/testing mode
+    if (isLocalDemoEnabled && role === 'student') {
+      const familyLinkRef = doc(db, 'parent_links', `${user.uid}_family`);
+      const familySnap = await getDoc(familyLinkRef);
+      if (!familySnap.exists()) {
+        batch.set(familyLinkRef, {
+          parent_id: user.uid,
+          teen_id: user.uid,
+          relationship_status: 'verified',
+          demo_mode: true,
+          verified_at: serverTimestamp(),
+          created_at: serverTimestamp(),
+        });
+      }
+    }
+
+    await batch.commit();
+  };
+
   const switchDemoRole = async (role: DemoRole) => {
-    if (!user) return;
+    if (!user || !isLocalDemoEnabled) return;
     const path = `users/${user.uid}`;
     try {
       await updateDoc(doc(db, 'users', user.uid), {
@@ -176,12 +308,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         profile,
+        needsOnboarding,
+        isLocalDemoEnabled,
         loading,
         authError,
         signInWithGoogle,
         signOut,
         switchDemoRole,
         setAgeBand,
+        completeOnboarding,
+        checkHandleAvailability: checkHandleAvailable,
         getIdToken,
       }}
     >

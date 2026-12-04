@@ -32,6 +32,10 @@ service cloud.firestore {
       return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
     }
 
+    function isValidHandle(val) {
+      return val is string && val.size() >= 3 && val.size() <= 24 && val.matches('^[a-z0-9_]{3,24}$');
+    }
+
     function isValidStringList(arr, minItems, maxItems) {
       return arr is list
         && arr.size() >= minItems
@@ -41,7 +45,8 @@ service cloud.firestore {
 
     function isDemoParent() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active_demo_role == 'parent';
+        && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active_demo_role == 'parent'
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'parent');
     }
 
     function isDemoAdmin() {
@@ -49,32 +54,170 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active_demo_role == 'admin';
     }
 
+    function isVerifiedParentOf(studentUid) {
+      return exists(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_' + studentUid))
+        && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_' + studentUid)).data.relationship_status == 'verified';
+    }
+
+    function isVerifiedSchoolOf(studentUid) {
+      return exists(/databases/$(database)/documents/school_links/$(request.auth.uid + '_' + studentUid))
+        && get(/databases/$(database)/documents/school_links/$(request.auth.uid + '_' + studentUid)).data.relationship_status == 'verified';
+    }
+
     // Entity Validators
     function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'display_handle', 'age_band', 'active_demo_role', 'consent_state', 'created_at', 'updated_at'])
-        && data.keys().hasOnly(['uid', 'display_handle', 'age_band', 'active_demo_role', 'consent_state', 'created_at', 'updated_at'])
+      return data.keys().hasAll([
+          'uid', 'full_name', 'id_name', 'display_handle', 'email', 'role',
+          'age_band', 'institution_name', 'school_code', 'onboarding_complete',
+          'active_demo_role', 'consent_state', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'full_name', 'id_name', 'display_handle', 'email', 'role',
+          'age_band', 'institution_name', 'school_code', 'onboarding_complete',
+          'active_demo_role', 'consent_state', 'created_at', 'updated_at'
+        ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
+        && isStringBounded(data.full_name, 1, 80)
+        && isValidHandle(data.id_name)
         && isStringBounded(data.display_handle, 1, 60)
-        && data.age_band in ['14-15', '16-17', 'parent_guardian']
-        && data.active_demo_role in ['teen', 'parent', 'admin']
+        && isStringBounded(data.email, 3, 160)
+        && data.role in ['student', 'parent', 'school']
+        && data.age_band in ['14-15', '16-17', 'parent_guardian', 'educator']
+        && isStringBounded(data.institution_name, 0, 120)
+        && isStringBounded(data.school_code, 0, 40)
+        && data.onboarding_complete is bool
+        && data.onboarding_complete == true
+        && data.active_demo_role in ['teen', 'parent', 'school', 'admin']
         && data.consent_state in ['demo_verified', 'pending', 'verified']
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidHandleClaim(data) {
+      return data.keys().hasAll(['handle', 'owner_id', 'role', 'full_name', 'age_band', 'created_at'])
+        && data.keys().hasOnly(['handle', 'owner_id', 'role', 'full_name', 'age_band', 'created_at'])
+        && isValidHandle(data.handle)
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && data.role in ['student', 'parent', 'school']
+        && isStringBounded(data.full_name, 1, 80)
+        && data.age_band in ['14-15', '16-17', 'parent_guardian', 'educator']
+        && data.created_at is timestamp;
+    }
+
+    function isValidEmailDirectoryEntry(data) {
+      return data.keys().hasAll(['email_hash', 'owner_id', 'id_name', 'role', 'full_name', 'created_at'])
+        && data.keys().hasOnly(['email_hash', 'owner_id', 'id_name', 'role', 'full_name', 'created_at'])
+        && isValidSha256(data.email_hash)
+        && isValidId(data.owner_id)
+        && data.owner_id == request.auth.uid
+        && isValidHandle(data.id_name)
+        && data.role in ['student', 'parent', 'school']
+        && isStringBounded(data.full_name, 1, 80)
+        && data.created_at is timestamp;
+    }
+
+    function isValidLinkVerification(data) {
+      return data.keys().hasAll([
+          'request_id', 'requester_uid', 'requester_role', 'requester_name', 'requester_institution',
+          'student_uid', 'student_email', 'student_id_name', 'student_name',
+          'otp_verifier', 'submitted_preimage', 'delivery_mode', 'attempts', 'status',
+          'expires_at', 'verified_at', 'created_at', 'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'request_id', 'requester_uid', 'requester_role', 'requester_name', 'requester_institution',
+          'student_uid', 'student_email', 'student_id_name', 'student_name',
+          'otp_verifier', 'submitted_preimage', 'delivery_mode', 'attempts', 'status',
+          'expires_at', 'verified_at', 'created_at', 'updated_at'
+        ])
+        && isValidId(data.request_id)
+        && isValidId(data.requester_uid)
+        && data.requester_role in ['parent', 'school']
+        && isStringBounded(data.requester_name, 1, 80)
+        && isStringBounded(data.requester_institution, 0, 120)
+        && isValidId(data.student_uid)
+        && isStringBounded(data.student_email, 3, 160)
+        && isValidHandle(data.student_id_name)
+        && isStringBounded(data.student_name, 1, 80)
+        && isValidSha256(data.otp_verifier)
+        && isStringBounded(data.submitted_preimage, 0, 64)
+        && data.delivery_mode in ['email', 'in_app_fallback']
+        && data.attempts is number && data.attempts >= 0 && data.attempts <= 5
+        && data.status in ['pending', 'verified', 'rejected', 'expired']
+        && data.expires_at is timestamp
+        && (data.verified_at == null || data.verified_at is timestamp)
         && data.created_at is timestamp
         && data.updated_at is timestamp;
     }
 
     function isValidParentLink(data) {
       return data.keys().hasAll(['parent_id', 'teen_id', 'relationship_status', 'demo_mode', 'verified_at', 'created_at'])
-        && data.keys().hasOnly(['parent_id', 'teen_id', 'relationship_status', 'demo_mode', 'verified_at', 'created_at'])
+        && data.keys().hasOnly([
+          'parent_id', 'teen_id', 'parent_name', 'student_id_name', 'student_name',
+          'relationship_status', 'demo_mode', 'verification_request_id', 'verified_at', 'created_at'
+        ])
         && isValidId(data.parent_id)
         && isValidId(data.teen_id)
-        && data.parent_id == request.auth.uid
-        && data.teen_id == request.auth.uid
+        && (!('parent_name' in data) || isStringBounded(data.parent_name, 0, 80))
+        && (!('student_id_name' in data) || isStringBounded(data.student_id_name, 0, 24))
+        && (!('student_name' in data) || isStringBounded(data.student_name, 0, 80))
+        && (!('verification_request_id' in data) || isValidId(data.verification_request_id))
         && data.relationship_status in ['pending', 'verified', 'revoked']
         && data.demo_mode is bool
-        && data.demo_mode == true
         && data.verified_at is timestamp
         && data.created_at is timestamp;
+    }
+
+    function isValidSchoolLink(data) {
+      return data.keys().hasAll([
+          'school_id', 'student_uid', 'school_name', 'institution_name',
+          'student_id_name', 'student_name', 'relationship_status', 'verification_request_id',
+          'verified_at', 'created_at'
+        ])
+        && data.keys().hasOnly([
+          'school_id', 'student_uid', 'school_name', 'institution_name',
+          'student_id_name', 'student_name', 'relationship_status', 'verification_request_id',
+          'verified_at', 'created_at'
+        ])
+        && isValidId(data.school_id)
+        && isValidId(data.student_uid)
+        && isStringBounded(data.school_name, 1, 80)
+        && isStringBounded(data.institution_name, 1, 120)
+        && isValidHandle(data.student_id_name)
+        && isStringBounded(data.student_name, 1, 80)
+        && data.relationship_status == 'verified'
+        && isValidId(data.verification_request_id)
+        && data.verified_at is timestamp
+        && data.created_at is timestamp;
+    }
+
+    function isValidLinkedStudentSnapshot(data) {
+      return data.keys().hasAll([
+          'owner_id', 'full_name', 'id_name', 'age_band',
+          'concepts_count', 'goals_count', 'recovery_wins_count', 'reported_count',
+          'safety_holds_count', 'recent_goals', 'safety_summaries', 'achievements_summary',
+          'updated_at'
+        ])
+        && data.keys().hasOnly([
+          'owner_id', 'full_name', 'id_name', 'age_band',
+          'concepts_count', 'goals_count', 'recovery_wins_count', 'reported_count',
+          'safety_holds_count', 'recent_goals', 'safety_summaries', 'achievements_summary',
+          'updated_at'
+        ])
+        && isValidId(data.owner_id)
+        && isStringBounded(data.full_name, 1, 80)
+        && isValidHandle(data.id_name)
+        && data.age_band in ['14-15', '16-17']
+        && data.concepts_count is number && data.concepts_count >= 0 && data.concepts_count <= 100000
+        && data.goals_count is number && data.goals_count >= 0 && data.goals_count <= 100000
+        && data.recovery_wins_count is number && data.recovery_wins_count >= 0 && data.recovery_wins_count <= 100000
+        && data.reported_count is number && data.reported_count >= 0 && data.reported_count <= 100000
+        && data.safety_holds_count is number && data.safety_holds_count >= 0 && data.safety_holds_count <= 100000
+        && data.recent_goals is list && data.recent_goals.size() <= 10
+        && data.safety_summaries is list && data.safety_summaries.size() <= 12
+        && data.achievements_summary is list && data.achievements_summary.size() <= 30
+        && data.updated_at is timestamp;
     }
 
     function isValidStudySession(data) {
@@ -299,9 +442,11 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // Users collection (no PII stored)
+    // Users collection
     match /users/{uid} {
-      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow get: if isSignedIn()
+        && isValidId(uid)
+        && (request.auth.uid == uid || isVerifiedParentOf(uid) || isVerifiedSchoolOf(uid));
       allow list: if false;
       allow create: if isSignedIn()
         && isValidId(uid)
@@ -316,23 +461,181 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().created_at == existing().created_at
         && incoming().updated_at == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['display_handle', 'age_band', 'active_demo_role', 'updated_at']);
+        && (
+          (
+            (!('onboarding_complete' in existing()) || existing().onboarding_complete == false)
+            && incoming().onboarding_complete == true
+          )
+          || (
+            existing().onboarding_complete == true
+            && incoming().role == existing().role
+            && incoming().id_name == existing().id_name
+            && incoming().email == existing().email
+            && incoming().onboarding_complete == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'display_handle', 'age_band', 'institution_name', 'school_code', 'active_demo_role', 'updated_at'
+            ])
+          )
+        );
       allow delete: if isSignedIn() && isValidId(uid) && isDemoParent() && request.auth.uid == uid;
+    }
+
+    // Unique lowercase @id_name reservations (zero enumeration)
+    match /handles/{handle} {
+      allow get: if isSignedIn() && isValidHandle(handle);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidHandle(handle)
+        && incoming().handle == handle
+        && isValidHandleClaim(incoming())
+        && incoming().created_at == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidHandle(handle) && isDemoParent() && existing().owner_id == request.auth.uid;
+    }
+
+    // Hashed Email Directory (SHA-256 keyed, zero list enumeration)
+    match /email_directory/{emailHash} {
+      allow get: if isSignedIn() && isValidSha256(emailHash);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidSha256(emailHash)
+        && incoming().email_hash == emailHash
+        && isValidEmailDirectoryEntry(incoming())
+        && incoming().created_at == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidSha256(emailHash) && existing().owner_id == request.auth.uid;
+    }
+
+    // Server-Hashed 6-Digit OTP Link Verifications (requester & student only)
+    match /link_verifications/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (existing().requester_uid == request.auth.uid || existing().student_uid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().requester_uid == request.auth.uid || existing().student_uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && incoming().request_id == requestId
+        && isValidLinkVerification(incoming())
+        && incoming().requester_uid == request.auth.uid
+        && incoming().student_uid != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().attempts == 0
+        && incoming().submitted_preimage == ''
+        && incoming().verified_at == null
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == incoming().requester_role;
+      allow update: if isSignedIn()
+        && isValidId(requestId)
+        && existing().status == 'pending'
+        && isValidLinkVerification(incoming())
+        && incoming().request_id == existing().request_id
+        && incoming().requester_uid == existing().requester_uid
+        && incoming().requester_role == existing().requester_role
+        && incoming().student_uid == existing().student_uid
+        && incoming().otp_verifier == existing().otp_verifier
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && (
+          (
+            request.auth.uid == existing().student_uid
+            && incoming().status in ['verified', 'rejected']
+            && (incoming().status == 'rejected' || incoming().verified_at == request.time)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verified_at', 'updated_at'])
+          )
+          || (
+            request.auth.uid == existing().requester_uid
+            && incoming().status == 'verified'
+            && incoming().verified_at == request.time
+            && isValidSha256(incoming().submitted_preimage)
+            && hashing.sha256(incoming().submitted_preimage).toHexString() == existing().otp_verifier
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'submitted_preimage', 'verified_at', 'updated_at'])
+          )
+          || (
+            request.auth.uid == existing().requester_uid
+            && incoming().status in ['pending', 'expired']
+            && incoming().attempts == existing().attempts + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['attempts', 'status', 'updated_at'])
+          )
+          || (
+            request.auth.uid == existing().requester_uid
+            && incoming().status == 'expired'
+            && incoming().attempts == existing().attempts
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])
+          )
+        );
+      allow delete: if false;
     }
 
     // Parent Links collection
     match /parent_links/{linkId} {
       allow get: if isSignedIn() && isValidId(linkId) && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
-      allow list: if isSignedIn() && existing().parent_id == request.auth.uid;
+      allow list: if isSignedIn() && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
       allow create: if isSignedIn()
         && isValidId(linkId)
-        && linkId == request.auth.uid + '_family'
         && isValidParentLink(incoming())
         && incoming().relationship_status == 'verified'
         && incoming().created_at == request.time
-        && incoming().verified_at == request.time;
+        && incoming().verified_at == request.time
+        && (
+          (
+            incoming().demo_mode == true
+            && linkId == request.auth.uid + '_family'
+            && incoming().parent_id == request.auth.uid
+            && incoming().teen_id == request.auth.uid
+          )
+          || (
+            incoming().demo_mode == false
+            && linkId == incoming().parent_id + '_' + incoming().teen_id
+            && incoming().parent_id != incoming().teen_id
+            && (request.auth.uid == incoming().parent_id || request.auth.uid == incoming().teen_id)
+            && 'verification_request_id' in incoming()
+            && isValidId(incoming().verification_request_id)
+            && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.status == 'verified'
+            && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.requester_uid == incoming().parent_id
+            && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.requester_role == 'parent'
+            && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.student_uid == incoming().teen_id
+          )
+        );
       allow update: if false;
-      allow delete: if isSignedIn() && isValidId(linkId) && isDemoParent() && existing().parent_id == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(linkId) && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
+    }
+
+    // School Links collection (OTP-verified school-to-student links)
+    match /school_links/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId) && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(linkId)
+        && isValidSchoolLink(incoming())
+        && linkId == incoming().school_id + '_' + incoming().student_uid
+        && incoming().school_id != incoming().student_uid
+        && (request.auth.uid == incoming().school_id || request.auth.uid == incoming().student_uid)
+        && incoming().created_at == request.time
+        && incoming().verified_at == request.time
+        && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.status == 'verified'
+        && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.requester_uid == incoming().school_id
+        && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.requester_role == 'school'
+        && getAfter(/databases/$(database)/documents/link_verifications/$(incoming().verification_request_id)).data.student_uid == incoming().student_uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(linkId) && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid);
+    }
+
+    // Privacy-Minimized Student Snapshots (readable ONLY by verified Parent or School links)
+    match /linked_student_snapshots/{studentUid} {
+      allow get: if isSignedIn()
+        && isValidId(studentUid)
+        && (request.auth.uid == studentUid || isVerifiedParentOf(studentUid) || isVerifiedSchoolOf(studentUid));
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && isValidId(studentUid)
+        && request.auth.uid == studentUid
+        && isValidLinkedStudentSnapshot(incoming())
+        && incoming().owner_id == studentUid
+        && incoming().updated_at == request.time;
+      allow delete: if isSignedIn() && isValidId(studentUid) && request.auth.uid == studentUid;
     }
 
     // Study Sessions collection
@@ -373,7 +676,11 @@ service cloud.firestore {
 
     // Achievements collection (strictly prevents teen edits to verification_level/score/title)
     match /achievements/{achId} {
-      allow get: if isSignedIn() && isValidId(achId) && (existing().owner_id == request.auth.uid || existing().parent_id == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(achId) && (
+        existing().owner_id == request.auth.uid
+        || existing().parent_id == request.auth.uid
+        || isVerifiedParentOf(existing().owner_id)
+      );
       allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(achId)
@@ -388,7 +695,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/study_sessions/$(incoming().session_id)).data.mastery_state == 'demonstrated';
       allow update: if isSignedIn()
         && isValidId(achId)
-        && existing().parent_id == request.auth.uid
         && isValidAchievement(incoming())
         && incoming().owner_id == existing().owner_id
         && incoming().parent_id == existing().parent_id
@@ -402,6 +708,7 @@ service cloud.firestore {
         && (
           (
             isDemoParent()
+            && existing().parent_id == request.auth.uid
             && existing().verification_level == 'demonstrated'
             && incoming().verification_level == 'parent'
             && incoming().verified_at == request.time
@@ -411,14 +718,23 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/parent_links/$(request.auth.uid + '_family')).data.relationship_status == 'verified'
           )
           || (
-            isDemoParent()
+            isVerifiedParentOf(existing().owner_id)
+            && existing().verification_level == 'demonstrated'
+            && incoming().verification_level == 'parent'
+            && incoming().verified_at == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['verification_level', 'verified_at', 'parent_note', 'proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
+          )
+          || (
+            (existing().parent_id == request.auth.uid || isVerifiedParentOf(existing().owner_id))
+            && isDemoParent()
             && incoming().verification_level == existing().verification_level
             && incoming().verified_at == existing().verified_at
             && incoming().parent_note == existing().parent_note
             && incoming().diff(existing()).affectedKeys().hasOnly(['proof_artifact_svg', 'proof_artifact_url', 'cryptographic_hash'])
           )
           || (
-            (!('proof_artifact_svg' in existing()) || existing().proof_artifact_svg == '')
+            existing().owner_id == request.auth.uid
+            && (!('proof_artifact_svg' in existing()) || existing().proof_artifact_svg == '')
             && incoming().verification_level == existing().verification_level
             && incoming().verified_at == existing().verified_at
             && incoming().parent_note == existing().parent_note
@@ -770,6 +1086,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isValidSha256(hashId)
         && isDemoParent()
+        && (existing().owner_id == request.auth.uid || isVerifiedParentOf(existing().owner_id))
         && isValidVerifiedPassport(incoming())
         && incoming().owner_id == existing().owner_id
         && incoming().cryptographic_hash == existing().cryptographic_hash
@@ -782,7 +1099,7 @@ service cloud.firestore {
     }
 
     // Growth Stats & Proof Streak Validators
-    function isValidUserStats(data) {
+    function isValidUserStats(data, targetUid) {
       return data.keys().hasAll([
           'uid', 'owner_id', 'current_proof_streak', 'best_proof_streak',
           'total_days_committed', 'consecutive_active_days', 'rest_shields_available',
@@ -799,8 +1116,8 @@ service cloud.firestore {
         ])
         && isValidId(data.uid)
         && isValidId(data.owner_id)
-        && data.uid == request.auth.uid
-        && data.owner_id == request.auth.uid
+        && data.uid == targetUid
+        && data.owner_id == targetUid
         && data.current_proof_streak is number && data.current_proof_streak >= 0 && data.current_proof_streak <= 100000
         && data.best_proof_streak is number && data.best_proof_streak >= 0 && data.best_proof_streak <= 100000
         && data.total_days_committed is number && data.total_days_committed >= 0 && data.total_days_committed <= 100000
@@ -842,12 +1159,12 @@ service cloud.firestore {
 
     // Growth Stats & Proof Streak (strict +1 monotonicity bounds, zero enumeration)
     match /user_stats/{uid} {
-      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isVerifiedParentOf(uid) || isVerifiedSchoolOf(uid));
       allow list: if false;
       allow create: if isSignedIn()
         && isValidId(uid)
         && request.auth.uid == uid
-        && isValidUserStats(incoming())
+        && isValidUserStats(incoming(), uid)
         && incoming().current_proof_streak <= 1
         && incoming().best_proof_streak == incoming().current_proof_streak
         && incoming().total_days_committed <= 1
@@ -859,8 +1176,8 @@ service cloud.firestore {
         && incoming().updated_at == request.time;
       allow update: if isSignedIn()
         && isValidId(uid)
-        && request.auth.uid == uid
-        && isValidUserStats(incoming())
+        && (request.auth.uid == uid || isVerifiedParentOf(uid))
+        && isValidUserStats(incoming(), uid)
         && incoming().uid == existing().uid
         && incoming().owner_id == existing().owner_id
         && incoming().created_at == existing().created_at

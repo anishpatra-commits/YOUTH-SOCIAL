@@ -610,6 +610,7 @@ export async function syncUserPortfolioStats(params: {
 export async function recordVerifiedProofEvent(params: {
   idToken: string;
   uid: string;
+  teenUid?: string;
   eventType: ProofEventType;
   eventId: string;
   isRecovery?: boolean;
@@ -620,9 +621,14 @@ export async function recordVerifiedProofEvent(params: {
   conceptsMasteredDelta?: number;
 }): Promise<{ stats: UserStatsRecord; counted: boolean; recoveryVerified: boolean }> {
   let cleanEventId = params.eventId.replace(/[^a-zA-Z0-9_:-]/g, '_').slice(0, 100);
-  const raw = await firestoreGetDoc(params.idToken, 'user_stats', params.uid);
+  const targetStatsUid =
+    params.eventType === 'parent_verified' && params.teenUid && params.teenUid !== params.uid
+      ? params.teenUid
+      : params.uid;
+
+  const raw = await firestoreGetDoc(params.idToken, 'user_stats', targetStatsUid);
   const isCreate = !raw;
-  const stats = parseUserStatsDoc(params.uid, raw);
+  const stats = parseUserStatsDoc(targetStatsUid, raw);
   const todayKey = getUtcDateKey();
 
   let derivedCircleId = params.circleId;
@@ -671,19 +677,23 @@ export async function recordVerifiedProofEvent(params: {
     if (!params.achievementId) {
       throw new Error('BAD_REQUEST: Missing achievement_id for parent verification.');
     }
+    const linkIdToCheck =
+      targetStatsUid === params.uid ? `${params.uid}_family` : `${params.uid}_${targetStatsUid}`;
     const [userDoc, linkDoc, achDoc] = await Promise.all([
       firestoreGetDoc(params.idToken, 'users', params.uid),
-      firestoreGetDoc(params.idToken, 'parent_links', `${params.uid}_family`),
+      firestoreGetDoc(params.idToken, 'parent_links', linkIdToCheck),
       firestoreGetDoc(params.idToken, 'achievements', params.achievementId),
     ]);
 
-    if (userDoc?.active_demo_role !== 'parent') {
-      throw new Error('FORBIDDEN: Only Parent View can record parent-verified milestones.');
+    const isParentAccountOrDemo =
+      userDoc?.role === 'parent' || userDoc?.active_demo_role === 'parent';
+    if (!isParentAccountOrDemo) {
+      throw new Error('FORBIDDEN: Only a Parent / Guardian can record parent-verified milestones.');
     }
     if (linkDoc?.relationship_status !== 'verified') {
       throw new Error('FORBIDDEN: Verified parent-teen link is required.');
     }
-    if (!achDoc || achDoc.parent_id !== params.uid || achDoc.verification_level !== 'parent') {
+    if (!achDoc || achDoc.owner_id !== targetStatsUid || achDoc.verification_level !== 'parent') {
       throw new Error('PRECONDITION_FAILED: Achievement is not yet parent-verified.');
     }
   }
@@ -743,7 +753,16 @@ export async function recordVerifiedProofEvent(params: {
 
   stats.counted_event_ids = [...stats.counted_event_ids, cleanEventId].slice(-100);
 
-  const portfolio = await computePortfolioSnapshot(params.idToken, params.uid);
+  const portfolio =
+    targetStatsUid === params.uid
+      ? await computePortfolioSnapshot(params.idToken, targetStatsUid)
+      : {
+          conceptsCount: stats.concepts_mastered_count,
+          projectsShipped: stats.projects_shipped,
+          totalRipples: stats.total_ripples,
+          goalsCount: stats.category_counts.Exploration,
+          ageBand: '14-15' as const,
+        };
   stats.concepts_mastered_count = Math.max(stats.concepts_mastered_count, portfolio.conceptsCount);
   stats.projects_shipped = portfolio.projectsShipped;
   stats.total_ripples = Math.max(stats.total_ripples, portfolio.totalRipples);
@@ -755,7 +774,7 @@ export async function recordVerifiedProofEvent(params: {
   await firestoreCommitWrite({
     idToken: params.idToken,
     collectionName: 'user_stats',
-    docId: params.uid,
+    docId: targetStatsUid,
     fields: encodeUserStatsFields(stats, stats.created_at),
     isCreate,
     setCreatedServerTime: isCreate,

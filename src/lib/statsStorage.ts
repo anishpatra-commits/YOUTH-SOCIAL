@@ -184,6 +184,7 @@ export async function notifyCoopSprintComplete(params: {
 export async function notifyParentVerifiedStat(params: {
   getIdToken: () => Promise<string>;
   achievementId: string;
+  teenUid?: string;
 }): Promise<{ counted: boolean; stats?: UserStatsDoc } | null> {
   try {
     const token = await params.getIdToken();
@@ -195,6 +196,7 @@ export async function notifyParentVerifiedStat(params: {
       },
       body: JSON.stringify({
         achievement_id: params.achievementId,
+        ...(params.teenUid ? { teen_uid: params.teenUid } : {}),
       }),
     });
     if (!resp.ok) return null;

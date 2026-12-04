@@ -2,32 +2,136 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Privacy-minimized user profile storing handle, age band, demo role switcher state, and consent state without PII.",
+      "description": "User profile storing full name, unique @id_name, role, age band / institution, onboarding state, and consent state.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "id_name": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
         "display_handle": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "age_band": { "type": "string", "enum": ["14-15", "16-17", "parent_guardian"] },
-        "active_demo_role": { "type": "string", "enum": ["teen", "parent", "admin"] },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["student", "parent", "school"] },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17", "parent_guardian", "educator"] },
+        "institution_name": { "type": "string", "maxLength": 120 },
+        "school_code": { "type": "string", "maxLength": 40 },
+        "onboarding_complete": { "type": "boolean" },
+        "active_demo_role": { "type": "string", "enum": ["teen", "parent", "school", "admin"] },
         "consent_state": { "type": "string", "enum": ["demo_verified", "pending", "verified"] },
         "created_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "display_handle", "age_band", "active_demo_role", "consent_state", "created_at", "updated_at"]
+      "required": ["uid", "full_name", "id_name", "display_handle", "email", "role", "age_band", "institution_name", "school_code", "onboarding_complete", "active_demo_role", "consent_state", "created_at", "updated_at"]
+    },
+    "HandleClaim": {
+      "title": "HandleClaim",
+      "description": "Unique lowercase handle reservation preventing duplicate @id_name claims across users.",
+      "type": "object",
+      "properties": {
+        "handle": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["student", "parent", "school"] },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17", "parent_guardian", "educator"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["handle", "owner_id", "role", "full_name", "age_band", "created_at"]
+    },
+    "EmailDirectoryEntry": {
+      "title": "EmailDirectoryEntry",
+      "description": "Privacy-preserving SHA-256 email index mapping hashed emails to account UID and handle without exposing plaintext email lists.",
+      "type": "object",
+      "properties": {
+        "email_hash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_name": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "role": { "type": "string", "enum": ["student", "parent", "school"] },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email_hash", "owner_id", "id_name", "role", "full_name", "created_at"]
+    },
+    "LinkVerification": {
+      "title": "LinkVerification",
+      "description": "Server-generated 6-digit OTP verification request linking a Student with a Parent or School.",
+      "type": "object",
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requester_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requester_role": { "type": "string", "enum": ["parent", "school"] },
+        "requester_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "requester_institution": { "type": "string", "maxLength": 120 },
+        "student_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "student_id_name": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "student_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "otp_verifier": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "submitted_preimage": { "type": "string", "maxLength": 64 },
+        "delivery_mode": { "type": "string", "enum": ["email", "in_app_fallback"] },
+        "attempts": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected", "expired"] },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "verified_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["request_id", "requester_uid", "requester_role", "requester_name", "requester_institution", "student_uid", "student_email", "student_id_name", "student_name", "otp_verifier", "submitted_preimage", "delivery_mode", "attempts", "status", "expires_at", "verified_at", "created_at", "updated_at"]
     },
     "ParentLink": {
       "title": "ParentLink",
-      "description": "Verified parent-teen relationship link for 1-click milestone approvals.",
+      "description": "Verified parent-teen relationship link unlocking Parent Trust Hub.",
       "type": "object",
       "properties": {
         "parent_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "teen_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parent_name": { "type": "string", "maxLength": 80 },
+        "student_id_name": { "type": "string", "maxLength": 24 },
+        "student_name": { "type": "string", "maxLength": 80 },
         "relationship_status": { "type": "string", "enum": ["pending", "verified", "revoked"] },
         "demo_mode": { "type": "boolean" },
+        "verification_request_id": { "type": "string", "maxLength": 128 },
         "verified_at": { "type": "string", "format": "date-time" },
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["parent_id", "teen_id", "relationship_status", "demo_mode", "verified_at", "created_at"]
+    },
+    "SchoolLink": {
+      "title": "SchoolLink",
+      "description": "Verified school-to-student link enabling School Circle roster visibility.",
+      "type": "object",
+      "properties": {
+        "school_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "school_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "institution_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "student_id_name": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "student_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "relationship_status": { "type": "string", "enum": ["verified"] },
+        "verification_request_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verified_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["school_id", "student_uid", "school_name", "institution_name", "student_id_name", "student_name", "relationship_status", "verification_request_id", "verified_at", "created_at"]
+    },
+    "LinkedStudentSnapshot": {
+      "title": "LinkedStudentSnapshot",
+      "description": "Privacy-minimized milestone and progress snapshot readable only by verified linked Parents or Schools.",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "id_name": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "age_band": { "type": "string", "enum": ["14-15", "16-17"] },
+        "concepts_count": { "type": "number" },
+        "goals_count": { "type": "number" },
+        "recovery_wins_count": { "type": "number" },
+        "reported_count": { "type": "number" },
+        "safety_holds_count": { "type": "number" },
+        "recent_goals": { "type": "array" },
+        "safety_summaries": { "type": "array" },
+        "achievements_summary": { "type": "array" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "full_name", "id_name", "age_band", "concepts_count", "goals_count", "recovery_wins_count", "reported_count", "safety_holds_count", "recent_goals", "safety_summaries", "achievements_summary", "updated_at"]
     },
     "StudySession": {
       "title": "StudySession",
@@ -325,8 +429,13 @@
     }
   },
   "firestore": {
-    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile and role switcher preference." },
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile, role, unique handle, and onboarding state." },
+    "/handles/{handle}": { "schema": { "$ref": "#/entities/HandleClaim" }, "description": "Unique lowercase @id_name reservations preventing duplicate handles." },
+    "/email_directory/{emailHash}": { "schema": { "$ref": "#/entities/EmailDirectoryEntry" }, "description": "Hashed email index for verified parent/school student invitations." },
+    "/link_verifications/{requestId}": { "schema": { "$ref": "#/entities/LinkVerification" }, "description": "Server-hashed 6-digit OTP verification requests for Parent and School student linking." },
     "/parent_links/{linkId}": { "schema": { "$ref": "#/entities/ParentLink" }, "description": "Parent-teen family verification links." },
+    "/school_links/{linkId}": { "schema": { "$ref": "#/entities/SchoolLink" }, "description": "Verified school-to-student circle links." },
+    "/linked_student_snapshots/{studentUid}": { "schema": { "$ref": "#/entities/LinkedStudentSnapshot" }, "description": "Privacy-safe student milestone snapshot readable only by verified linked Parents or Schools." },
     "/study_sessions/{sessionId}": { "schema": { "$ref": "#/entities/StudySession" }, "description": "Study Proof quiz attempts and recovery pass states." },
     "/study_posts/{postId}": { "schema": { "$ref": "#/entities/StudyPost" }, "description": "Saved/shared study proof posts cleared by Safety Shield." },
     "/achievements/{achId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "Demonstrated badges and 1-click Parent-Verified milestones." },

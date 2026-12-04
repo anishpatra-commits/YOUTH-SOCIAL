@@ -8,7 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
-export type DemoRole = 'teen' | 'parent' | 'admin';
+export type DemoRole = 'teen' | 'parent' | 'school' | 'admin';
 export type DifficultyTier = 'beginner' | 'intermediate' | 'advanced' | 'exam_prep';
 export type AchievementCategory =
   | 'Learning'

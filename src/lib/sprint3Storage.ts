@@ -672,9 +672,48 @@ export async function deleteAllTeenAndParentData(uid: string): Promise<void> {
     // Ignore if stats doc was not yet created
   }
 
+  try {
+    await deleteDoc(doc(db, 'linked_student_snapshots', uid));
+  } catch {
+    // Ignore if snapshot doc was not yet created
+  }
+
+  let existingIdName = '';
+  let existingEmail = '';
+  try {
+    const userDocSnap = await getDoc(doc(db, 'users', uid));
+    if (userDocSnap.exists()) {
+      const u = userDocSnap.data();
+      existingIdName = typeof u.id_name === 'string' ? u.id_name : '';
+      existingEmail = typeof u.email === 'string' ? u.email.trim().toLowerCase() : '';
+    }
+  } catch {
+    // Ignore
+  }
+
   const linkSnap = await getDocs(query(collection(db, 'parent_links'), where('parent_id', '==', uid)));
   for (const d of linkSnap.docs) {
     await deleteDoc(doc(db, 'parent_links', d.id));
+  }
+
+  if (existingIdName) {
+    try {
+      await deleteDoc(doc(db, 'handles', existingIdName));
+    } catch {
+      // Ignore if not permitted for current demo role
+    }
+  }
+
+  if (existingEmail && typeof crypto !== 'undefined' && crypto.subtle) {
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(existingEmail));
+      const emailHash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      await deleteDoc(doc(db, 'email_directory', emailHash));
+    } catch {
+      // Ignore if absent
+    }
   }
 
   await deleteDoc(doc(db, 'users', uid));

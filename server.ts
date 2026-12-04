@@ -23,6 +23,11 @@ import {
   recordVerifiedProofEvent,
   syncUserPortfolioStats,
 } from './src/server/statsService.ts';
+import {
+  respondToLinkRequest,
+  sendVerificationOtp,
+  verifyOtpAndCreateLink,
+} from './src/server/linkService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -786,15 +791,23 @@ async function startServer() {
   app.post('/api/stats/parent-verified', async (req, res) => {
     try {
       const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
-      const { achievement_id } = req.body as { achievement_id?: unknown };
+      const { achievement_id, teen_uid } = req.body as {
+        achievement_id?: unknown;
+        teen_uid?: unknown;
+      };
       if (typeof achievement_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(achievement_id)) {
         res.status(400).json({ error: 'Valid achievement_id is required.' });
         return;
       }
+      const cleanTeenUid =
+        typeof teen_uid === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(teen_uid)
+          ? teen_uid
+          : undefined;
 
       const out = await recordVerifiedProofEvent({
         idToken: authUser.idToken,
         uid: authUser.uid,
+        teenUid: cleanTeenUid,
         eventType: 'parent_verified',
         eventId: `parent_${achievement_id}`,
         achievementId: achievement_id,
@@ -806,6 +819,109 @@ async function startServer() {
         ? 401
         : message.startsWith('FORBIDDEN')
         ? 403
+        : message.startsWith('PRECONDITION_FAILED')
+        ? 409
+        : message.startsWith('BAD_REQUEST')
+        ? 400
+        : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/links/send-code', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const { student_identifier } = req.body as { student_identifier?: unknown };
+      if (typeof student_identifier !== 'string' || !student_identifier.trim()) {
+        res.status(400).json({ error: 'Enter the student email address or @id_name.' });
+        return;
+      }
+      const result = await sendVerificationOtp({
+        idToken: authUser.idToken,
+        callerUid: authUser.uid,
+        studentIdentifier: student_identifier,
+      });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to send verification code.';
+      const status = message.startsWith('UNAUTHORIZED')
+        ? 401
+        : message.startsWith('FORBIDDEN')
+        ? 403
+        : message.startsWith('NOT_FOUND')
+        ? 404
+        : message.startsWith('CONFLICT')
+        ? 409
+        : message.startsWith('BAD_REQUEST')
+        ? 400
+        : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/links/verify-code', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const { request_id, code } = req.body as { request_id?: unknown; code?: unknown };
+      if (typeof request_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(request_id)) {
+        res.status(400).json({ error: 'Valid request_id is required.' });
+        return;
+      }
+      if (typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
+        res.status(400).json({ error: 'Enter the 6-digit verification code.' });
+        return;
+      }
+      const result = await verifyOtpAndCreateLink({
+        idToken: authUser.idToken,
+        callerUid: authUser.uid,
+        requestId: request_id,
+        code: code.trim(),
+      });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to verify 6-digit code.';
+      const status = message.startsWith('UNAUTHORIZED')
+        ? 401
+        : message.startsWith('FORBIDDEN')
+        ? 403
+        : message.startsWith('NOT_FOUND')
+        ? 404
+        : message.startsWith('PRECONDITION_FAILED')
+        ? 409
+        : message.startsWith('BAD_REQUEST')
+        ? 400
+        : 500;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/links/respond', async (req, res) => {
+    try {
+      const authUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      const { request_id, decision } = req.body as { request_id?: unknown; decision?: unknown };
+      if (typeof request_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(request_id)) {
+        res.status(400).json({ error: 'Valid request_id is required.' });
+        return;
+      }
+      if (decision !== 'confirm' && decision !== 'reject') {
+        res.status(400).json({ error: 'Decision must be confirm or reject.' });
+        return;
+      }
+      const result = await respondToLinkRequest({
+        idToken: authUser.idToken,
+        callerUid: authUser.uid,
+        requestId: request_id,
+        decision,
+      });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to process link request.';
+      const status = message.startsWith('UNAUTHORIZED')
+        ? 401
+        : message.startsWith('FORBIDDEN')
+        ? 403
+        : message.startsWith('NOT_FOUND')
+        ? 404
         : message.startsWith('PRECONDITION_FAILED')
         ? 409
         : message.startsWith('BAD_REQUEST')

@@ -32,6 +32,11 @@ const securityChecks = [
   { name: '22. Public verified_passports disables list enumeration and allows get by SHA-256 hash', pattern: /match \/verified_passports\/\{hashId\}[\s\S]*allow get: if isValidSha256\(hashId\);[\s\S]*allow list: if false;/ },
   { name: '23. UserStats blocks list enumeration and caps streak/shield increments to +1', pattern: /match \/user_stats\/\{uid\}[\s\S]*allow list: if false;[\s\S]*incoming\(\)\.current_proof_streak <= existing\(\)\.current_proof_streak \+ 1/ },
   { name: '24. CircleMomentum restricts increments to +1 per verified week action with no UID fields', pattern: /match \/circle_momentum\/\{circleId\}[\s\S]*incoming\(\)\.weekly_verified_proofs == existing\(\)\.weekly_verified_proofs \+ 1/ },
+  { name: '25. Unique handles block enumeration and enforce owner_id', pattern: /match \/handles\/\{handle\}[\s\S]*allow list: if false;[\s\S]*allow update: if false;/ },
+  { name: '26. Users lock immutable role and id_name after onboarding', pattern: /incoming\(\)\.role == existing\(\)\.role[\s\S]*incoming\(\)\.id_name == existing\(\)\.id_name/ },
+  { name: '27. Link verifications enforce server OTP SHA-256 preimage match', pattern: /hashing\.sha256\(incoming\(\)\.submitted_preimage\)\.toHexString\(\) == existing\(\)\.otp_verifier/ },
+  { name: '28. Parent and School links require verified OTP proof via getAfter', pattern: /getAfter\(\/databases\/\$\(database\)\/documents\/link_verifications\/\$\(incoming\(\)\.verification_request_id\)\)\.data\.status == 'verified'/ },
+  { name: '29. Linked student snapshots forbid listing and restrict get to verified Parent or School', pattern: /match \/linked_student_snapshots\/\{studentUid\}[\s\S]*isVerifiedParentOf\(studentUid\) \|\| isVerifiedSchoolOf\(studentUid\)/ },
 ];
 
 for (const check of securityChecks) {
