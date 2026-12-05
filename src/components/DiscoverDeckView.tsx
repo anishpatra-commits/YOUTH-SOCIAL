@@ -10,7 +10,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { POSSIBILITY_DECK_CARDS } from '../data/possibilityDeck';
@@ -29,6 +29,7 @@ import {
 import { syncPortfolioStats } from '../lib/statsStorage';
 import { OfflineFocusTimer } from './OfflineFocusTimer';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import { ScrollProgressBar, ScrollReveal } from './ScrollReveal';
 
 type AgeFilter = 'all' | '14-15' | '16-17';
 type DifficultyFilter = 'all' | 'beginner' | 'intermediate' | 'advanced';
@@ -106,19 +107,23 @@ export function DiscoverDeckView() {
     );
 
     const dateKey = getTodayDateKey();
-    const progressRef = doc(db, 'discover_progress', `${user.uid}_${dateKey}`);
+    const progressQuery = query(
+      collection(db, 'discover_progress'),
+      where('owner_id', '==', user.uid)
+    );
     const unsubProgress = onSnapshot(
-      progressRef,
+      progressQuery,
       (snap) => {
         if (!active) return;
-        if (snap.exists()) {
-          const data = snap.data() as { viewed_project_ids?: string[] };
+        const todayDoc = snap.docs.find((d) => d.data()?.date_key === dateKey);
+        if (todayDoc) {
+          const data = todayDoc.data() as { viewed_project_ids?: string[] };
           setViewedIds(Array.isArray(data.viewed_project_ids) ? data.viewed_project_ids : []);
         } else {
           setViewedIds([]);
         }
       },
-      (error) => handleFirestoreError(error, OperationType.GET, `discover_progress/${user.uid}_${dateKey}`)
+      (error) => handleFirestoreError(error, OperationType.LIST, 'discover_progress')
     );
 
     const reactionsQuery = query(
@@ -278,7 +283,9 @@ export function DiscoverDeckView() {
 
   return (
     <div className="space-y-8">
+      <ScrollProgressBar />
       {/* Top Bounded Discovery Bar with Glowing Circular Daily Counter */}
+      <ScrollReveal yOffset={18}>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
@@ -354,6 +361,7 @@ export function DiscoverDeckView() {
           </div>
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {rippleNotice && (
         <div className="p-4 rounded-2xl bg-sky-500/12 border border-sky-500/30 backdrop-blur-xl flex items-center justify-between gap-4 text-sm text-slate-900 dark:text-sky-100">
@@ -374,14 +382,14 @@ export function DiscoverDeckView() {
 
       {/* Age Band & Difficulty Filters */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full">
+        <div className="flex flex-wrap items-center gap-3 max-w-full">
+          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full max-w-full overflow-x-auto no-scrollbar">
             {(['all', '14-15', '16-17'] as AgeFilter[]).map((band) => (
               <button
                 key={band}
                 type="button"
                 onClick={() => setAgeFilter(band)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   ageFilter === band
                     ? 'bg-white dark:bg-sky-500/20 text-slate-900 dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
@@ -392,13 +400,13 @@ export function DiscoverDeckView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full">
+          <div className="flex items-center gap-1 p-1 glass-subcard rounded-full max-w-full overflow-x-auto no-scrollbar">
             {(['all', 'beginner', 'intermediate', 'advanced'] as DifficultyFilter[]).map((diff) => (
               <button
                 key={diff}
                 type="button"
                 onClick={() => setDiffFilter(diff)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   diffFilter === diff
                     ? 'bg-white dark:bg-sky-500/20 text-slate-900 dark:text-sky-200 shadow-sm border border-slate-200/80 dark:border-sky-400/35'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
@@ -432,15 +440,19 @@ export function DiscoverDeckView() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredProjects.map((project) => {
+          {filteredProjects.map((project, idx) => {
             const isViewed = viewedIds.includes(project.project_id);
             const cardMeta = POSSIBILITY_DECK_CARDS.find(
               (c) => c.project_id === project.project_id
             );
 
             return (
-              <LiquidGlassSurface
+              <ScrollReveal
                 key={project.project_id}
+                delay={(idx % 2) * 0.06}
+                className="h-full"
+              >
+              <LiquidGlassSurface
                 as="article"
                 variant="card"
                 pressable
@@ -451,7 +463,8 @@ export function DiscoverDeckView() {
                     void handleMarkViewed(project.project_id);
                   }
                 }}
-                className="p-6 flex flex-col justify-between"
+                className="p-6 h-full"
+                contentClassName="flex flex-col justify-between"
               >
                 <div className="flex flex-col justify-between h-full space-y-5">
                 <div className="space-y-3">
@@ -565,12 +578,14 @@ export function DiscoverDeckView() {
                 </div>
                 </div>
               </LiquidGlassSurface>
+              </ScrollReveal>
             );
           })}
         </div>
       )}
 
       {/* My Forked Goals & Milestones */}
+      <ScrollReveal>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6 sm:p-8">
         <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
@@ -679,6 +694,7 @@ export function DiscoverDeckView() {
         )}
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {/* Fork Path Modal */}
       {forkTarget && (

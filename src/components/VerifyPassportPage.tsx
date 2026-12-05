@@ -66,7 +66,7 @@ export function VerifyPassportPage({ hash, onBackHome }: VerifyPassportPageProps
       </div>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
-        <LiquidGlassSurface variant="card" hoverTiltMax={2.5} className="p-6 sm:p-8 space-y-6">
+        <LiquidGlassSurface variant="card" hoverTiltMax={2.5} className="p-6 sm:p-8" contentClassName="space-y-6">
           <div className="space-y-1 border-b border-slate-200/70 dark:border-white/10 pb-5">
             <p className="text-xs font-semibold text-[#0E6B76] dark:text-sky-400 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4" />

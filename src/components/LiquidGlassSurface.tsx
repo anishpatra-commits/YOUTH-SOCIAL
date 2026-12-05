@@ -45,6 +45,7 @@ export interface LiquidGlassSurfaceProps extends React.HTMLAttributes<HTMLElemen
   pressTiltMax?: number;
   type?: 'button' | 'submit' | 'reset';
   disabled?: boolean;
+  contentClassName?: string;
   children: React.ReactNode;
 }
 
@@ -59,6 +60,7 @@ export function LiquidGlassSurface({
   type = 'button',
   disabled = false,
   className = '',
+  contentClassName = '',
   style,
   children,
   onPointerMove,
@@ -256,7 +258,13 @@ export function LiquidGlassSurface({
       ))}
 
       {/* Content */}
-      <div className={isButton ? 'relative z-10 inline-flex items-center justify-center gap-2 w-full' : 'relative z-10'}>
+      <div
+        className={
+          isButton
+            ? `relative z-10 inline-flex items-center justify-center gap-2 w-full ${contentClassName}`
+            : `relative z-10 h-full ${contentClassName}`
+        }
+      >
         {children}
       </div>
     </MotionTag>

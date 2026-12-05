@@ -10,7 +10,9 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
+import { db } from '../lib/firebase';
 import {
   createStudySessionDoc,
   issueDemonstratedAchievement,
@@ -207,18 +209,21 @@ export function LiveOralDefenseModal({
     try {
       const token = await getIdToken();
 
-      // Ensure a live_oral study_sessions doc exists
-      await createStudySessionDoc({
-        sessionId,
-        uid: user.uid,
-        subject,
-        curriculum_topic: curriculumTopic,
-        difficulty,
-        material_hash: materialHash,
-        input_type: inputType,
-        mode: 'live_oral',
-        concept_tags: conceptTags,
-      });
+      // Ensure a live_oral study_sessions doc exists (skip overwrite on retry)
+      const existingSession = await getDoc(doc(db, 'study_sessions', sessionId)).catch(() => null);
+      if (!existingSession?.exists()) {
+        await createStudySessionDoc({
+          sessionId,
+          uid: user.uid,
+          subject,
+          curriculum_topic: curriculumTopic,
+          difficulty,
+          material_hash: materialHash,
+          input_type: inputType,
+          mode: 'live_oral',
+          concept_tags: conceptTags,
+        });
+      }
 
       const gradeResp = await fetch('/api/study-proof/oral-grade', {
         method: 'POST',
@@ -850,6 +855,12 @@ export function LiveOralDefenseModal({
             <span>Send</span>
           </button>
         </form>
+
+        {status === 'error' && (
+          <div className="p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/35 text-xs text-rose-800 dark:text-rose-200">
+            {statusMessage}
+          </div>
+        )}
 
         {/* Finish & Score Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">

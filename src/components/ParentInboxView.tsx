@@ -57,6 +57,7 @@ import {
 import { ProofCrestSvg } from './ProofCrestSvg';
 import { ProofHeatmap } from './ProofHeatmap';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import { ScrollProgressBar, ScrollReveal } from './ScrollReveal';
 
 interface StarterItem {
   topic: string;
@@ -656,7 +657,9 @@ export function ParentInboxView() {
 
   return (
     <div className="space-y-8">
+      <ScrollProgressBar />
       {/* Link My Child (6-Digit OTP Student Linking) */}
+      <ScrollReveal yOffset={18}>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
         <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -829,8 +832,10 @@ export function ParentInboxView() {
         )}
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {!activeChildUid ? (
+        <ScrollReveal>
         <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-8 sm:p-12 text-center">
           <div className="space-y-3">
             <Lock className="w-9 h-9 text-amber-500 mx-auto" />
@@ -842,9 +847,11 @@ export function ParentInboxView() {
             </p>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
       ) : (
         <>
           {/* Weekly Growth Digest + 3-Tier Visual Separation */}
+          <ScrollReveal>
           <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -973,8 +980,10 @@ export function ParentInboxView() {
             </div>
             </div>
           </LiquidGlassSurface>
+          </ScrollReveal>
 
           {/* Dinner-Table Conversation Starters */}
+          <ScrollReveal>
           <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -1046,6 +1055,7 @@ export function ParentInboxView() {
             )}
             </div>
           </LiquidGlassSurface>
+          </ScrollReveal>
 
           {crestNotice && (
             <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-900 dark:text-amber-200">
@@ -1054,6 +1064,7 @@ export function ParentInboxView() {
           )}
 
           {/* Selective Verification Inbox */}
+          <ScrollReveal>
           <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200/70 dark:border-white/10">
               <div>
@@ -1163,10 +1174,12 @@ export function ParentInboxView() {
               </div>
             )}
           </LiquidGlassSurface>
+          </ScrollReveal>
 
           {/* Verified Milestones & Safety Transparency */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6">
+            <ScrollReveal className="h-full">
+            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6 h-full">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-200/70 dark:border-white/10">
                 Recently Verified Milestones
               </h2>
@@ -1219,8 +1232,10 @@ export function ParentInboxView() {
                 </div>
               )}
             </LiquidGlassSurface>
+            </ScrollReveal>
 
-            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6">
+            <ScrollReveal delay={0.08} className="h-full">
+            <LiquidGlassSurface as="section" variant="card" hoverTiltMax={2} className="p-6 h-full">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white pb-3 border-b border-slate-200/70 dark:border-white/10">
                 Safety Shield Transparency Log
               </h2>
@@ -1246,9 +1261,11 @@ export function ParentInboxView() {
                 </div>
               )}
             </LiquidGlassSurface>
+            </ScrollReveal>
           </div>
 
           {/* DPDP Act 2023 & COPPA 2025 Privacy & Data Controls */}
+          <ScrollReveal>
           <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
             <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -1390,6 +1407,7 @@ export function ParentInboxView() {
             </div>
             </div>
           </LiquidGlassSurface>
+          </ScrollReveal>
         </>
       )}
     </div>

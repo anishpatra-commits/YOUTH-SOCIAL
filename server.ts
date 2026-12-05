@@ -1,9 +1,12 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+dotenv.config({ path: '.env' });
+dotenv.config({ path: '.env.local', override: true });
 import { WebSocketServer } from 'ws';
 import {
   connectLiveOralDefenseSession,

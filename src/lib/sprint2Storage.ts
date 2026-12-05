@@ -138,8 +138,11 @@ export async function markDiscoveryViewed(params: {
 
   try {
     const ref = doc(db, 'discover_progress', progressId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
+    const existingSnap = await getDocs(
+      query(collection(db, 'discover_progress'), where('owner_id', '==', params.uid))
+    );
+    const existingDoc = existingSnap.docs.find((d) => d.id === progressId);
+    if (!existingDoc) {
       await setDoc(ref, {
         owner_id: params.uid,
         date_key: dateKey,
@@ -169,8 +172,10 @@ export async function recordDiscoverReaction(params: {
 
   try {
     const reactionRef = doc(db, 'discover_reactions', reactionId);
-    const reactionSnap = await getDoc(reactionRef);
-    const alreadyReacted = reactionSnap.exists();
+    const existingReactions = await getDocs(
+      query(collection(db, 'discover_reactions'), where('owner_id', '==', params.uid))
+    );
+    const alreadyReacted = existingReactions.docs.some((d) => d.id === reactionId);
 
     if (!alreadyReacted) {
       await setDoc(reactionRef, {

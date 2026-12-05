@@ -105,7 +105,7 @@ export function OnboardingScreen() {
 
   return (
     <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center py-6">
-      <LiquidGlassSurface variant="card" hoverTiltMax={2} className="w-full max-w-2xl p-6 sm:p-9 space-y-6">
+      <LiquidGlassSurface variant="card" hoverTiltMax={2} className="w-full max-w-2xl p-6 sm:p-9" contentClassName="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-5">
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E6B76] dark:text-sky-400">

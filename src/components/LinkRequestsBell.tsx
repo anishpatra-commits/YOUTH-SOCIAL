@@ -88,7 +88,7 @@ export function LinkRequestsBell() {
         }`}
       >
         <Bell className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">Requests</span>
+        <span className="hidden 2xl:inline">Requests</span>
         {pendingRequests.length > 0 && (
           <span className="px-1.5 py-0.5 rounded-full bg-cyan-500 text-white font-mono text-[10px] font-bold leading-none tabular-nums">
             {pendingRequests.length}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 
 export type WallpaperMood =
   | 'landing'
@@ -84,74 +84,71 @@ const MOOD_PALETTES: Record<WallpaperMood, MoodPalette> = {
 
 export function DynamicWallpaper({ mood = 'landing' }: { mood?: WallpaperMood }) {
   const palette = MOOD_PALETTES[mood] ?? MOOD_PALETTES.landing;
-  const layerRef = useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollY } = useScroll();
 
-  useEffect(() => {
-    const el = layerRef.current;
-    if (!el || typeof window === 'undefined') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let rafId = 0;
-    const updateScroll = () => {
-      rafId = 0;
-      const y = Math.min(window.scrollY || 0, 1200);
-      el.style.setProperty('--scroll-shift', `${(-y * 0.045).toFixed(1)}px`);
-      el.style.setProperty('--scroll-shift-rev', `${(y * 0.032).toFixed(1)}px`);
-    };
-
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateScroll);
-      }
-    };
-
-    updateScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
+  // Gentle 15-25% vertical parallax drift across 0..1200px scroll
+  const yOrbA = useTransform(scrollY, [0, 1200], [0, -180]);
+  const yOrbB = useTransform(scrollY, [0, 1200], [0, 240]);
+  const yOrbC = useTransform(scrollY, [0, 1200], [0, -210]);
+  const yOrbD = useTransform(scrollY, [0, 1200], [0, 190]);
 
   return (
     <div
-      ref={layerRef}
       aria-hidden="true"
       className="fixed inset-0 overflow-hidden pointer-events-none z-0 print-hidden"
     >
       {/* Obsidian Fluid base (dark) / Spatial Daylight Glass canvas (light) */}
       <div className="absolute inset-0 bg-gradient-to-br from-[#EFF4FB] via-[#E8F1FC] to-[#F4F8FF] dark:from-[#05070E] dark:via-[#070B16] dark:to-[#04060C] transition-colors duration-500" />
 
-      {/* Organic Mesh Light Blobs with Dynamic Color transitions */}
-      <div
-        className="aurora-orb-a absolute -top-36 -left-28 w-[42rem] h-[42rem] rounded-full blur-[125px] transition-colors duration-1000 opacity-55 dark:opacity-100"
-        style={{
-          background: `radial-gradient(circle at center, ${palette.orbA}, transparent 70%)`,
-          transform: 'translate3d(0, var(--scroll-shift, 0px), 0)',
-        }}
-      />
+      {/* Organic Mesh Light Blobs with Dynamic Color + Subtle Scroll Parallax */}
+      <motion.div
+        style={{ y: prefersReducedMotion ? 0 : yOrbA, willChange: 'transform' }}
+        className="absolute -top-36 -left-28"
+      >
+        <div
+          className="aurora-orb-a w-[42rem] h-[42rem] rounded-full blur-[125px] transition-colors duration-1000 opacity-55 dark:opacity-100"
+          style={{
+            background: `radial-gradient(circle at center, ${palette.orbA}, transparent 70%)`,
+          }}
+        />
+      </motion.div>
 
-      <div
-        className="aurora-orb-b absolute top-[18%] -right-32 w-[40rem] h-[40rem] rounded-full blur-[135px] transition-colors duration-1000 opacity-55 dark:opacity-100"
-        style={{
-          background: `radial-gradient(circle at center, ${palette.orbB}, transparent 70%)`,
-          transform: 'translate3d(0, var(--scroll-shift-rev, 0px), 0)',
-        }}
-      />
+      <motion.div
+        style={{ y: prefersReducedMotion ? 0 : yOrbB, willChange: 'transform' }}
+        className="absolute top-[18%] -right-32"
+      >
+        <div
+          className="aurora-orb-b w-[40rem] h-[40rem] rounded-full blur-[135px] transition-colors duration-1000 opacity-55 dark:opacity-100"
+          style={{
+            background: `radial-gradient(circle at center, ${palette.orbB}, transparent 70%)`,
+          }}
+        />
+      </motion.div>
 
-      <div
-        className="aurora-orb-c absolute -bottom-40 left-[22%] w-[38rem] h-[38rem] rounded-full blur-[140px] transition-colors duration-1000 opacity-45 dark:opacity-100"
-        style={{
-          background: `radial-gradient(circle at center, ${palette.orbC}, transparent 70%)`,
-        }}
-      />
+      <motion.div
+        style={{ y: prefersReducedMotion ? 0 : yOrbC, willChange: 'transform' }}
+        className="absolute -bottom-40 left-[22%]"
+      >
+        <div
+          className="aurora-orb-c w-[38rem] h-[38rem] rounded-full blur-[140px] transition-colors duration-1000 opacity-45 dark:opacity-100"
+          style={{
+            background: `radial-gradient(circle at center, ${palette.orbC}, transparent 70%)`,
+          }}
+        />
+      </motion.div>
 
-      <div
-        className="aurora-orb-a absolute bottom-[8%] right-[16%] w-[28rem] h-[28rem] rounded-full blur-[120px] transition-colors duration-1000 opacity-45 dark:opacity-90"
-        style={{
-          background: `radial-gradient(circle at center, ${palette.orbD}, transparent 70%)`,
-        }}
-      />
+      <motion.div
+        style={{ y: prefersReducedMotion ? 0 : yOrbD, willChange: 'transform' }}
+        className="absolute bottom-[8%] right-[16%]"
+      >
+        <div
+          className="aurora-orb-a w-[28rem] h-[28rem] rounded-full blur-[120px] transition-colors duration-1000 opacity-45 dark:opacity-90"
+          style={{
+            background: `radial-gradient(circle at center, ${palette.orbD}, transparent 70%)`,
+          }}
+        />
+      </motion.div>
 
       {/* Ultra-fine obsidian noise grain overlay for authentic glass refraction */}
       <div className="obsidian-noise-grain absolute inset-0 opacity-[0.025] dark:opacity-[0.042] mix-blend-overlay" />

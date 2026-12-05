@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import {
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
 import {
   Award,
   CheckCircle2,
@@ -17,6 +23,11 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DynamicWallpaper, type WallpaperMood } from './components/DynamicWallpaper';
 import { LiquidGlassSurface } from './components/LiquidGlassSurface';
+import {
+  ScrollReveal,
+  ScrollStaggerGroup,
+  ScrollStaggerItem,
+} from './components/ScrollReveal';
 import { FluidCloudCapsule } from './components/FluidCloudCapsule';
 import { StudyProofStudio } from './components/StudyProofStudio';
 import { TeenAchievementsPanel } from './components/TeenAchievementsPanel';
@@ -172,12 +183,14 @@ function HeroShowcaseStack() {
   return (
     <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
       {/* Card 1: Interactive Mini Knowledge Constellation */}
+      <ScrollReveal delay={0.05} yOffset={22}>
       <LiquidGlassSurface
         variant="card"
         hoverTiltMax={5}
         pressTiltMax={8}
         pressable
-        className="p-5 sm:p-6 space-y-4"
+        className="p-5 sm:p-6"
+        contentClassName="space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -299,16 +312,19 @@ function HeroShowcaseStack() {
           </div>
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {/* Bottom Stacked Row: Proof Grid Cluster + Iridescent Proof Artifact */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Card 2: 365-Day Proof Grid Tile Cluster */}
+        <ScrollReveal delay={0.14} yOffset={22}>
         <LiquidGlassSurface
           variant="subcard"
           hoverTiltMax={6}
           pressTiltMax={10}
           pressable
-          className="p-4 sm:p-5 space-y-3"
+          className="p-4 sm:p-5"
+          contentClassName="space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
@@ -336,14 +352,17 @@ function HeroShowcaseStack() {
             Server-verified quizzes, 90s oral defenses &amp; Co-Op sprints.
           </p>
         </LiquidGlassSurface>
+        </ScrollReveal>
 
         {/* Card 3: Iridescent Verified Proof Artifact Badge */}
+        <ScrollReveal delay={0.22} yOffset={22}>
         <LiquidGlassSurface
           variant="subcard"
           hoverTiltMax={6}
           pressTiltMax={10}
           pressable
-          className="p-4 sm:p-5 flex items-center gap-3.5"
+          className="p-4 sm:p-5"
+          contentClassName="flex items-center gap-3.5"
         >
           <div className="shimmer-crest-frame shrink-0">
             <div className="w-16 h-16 rounded-[16px] bg-[#060914] flex items-center justify-center overflow-hidden">
@@ -403,6 +422,7 @@ function HeroShowcaseStack() {
             </p>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
       </div>
     </div>
   );
@@ -429,6 +449,16 @@ function WorkspaceShell() {
   const [verifyHash, setVerifyHash] = useState<string | null>(() =>
     extractVerifyHash(window.location.pathname)
   );
+  const { scrollY } = useScroll();
+  const [dockScrolled, setDockScrolled] = useState(false);
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const next = latest > 36;
+    if (next !== dockScrolled) {
+      setDockScrolled(next);
+    }
+  });
+  const heroTextParallaxY = useTransform(scrollY, [0, 700], [0, -22]);
+  const heroStackParallaxY = useTransform(scrollY, [0, 700], [0, -44]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -438,6 +468,20 @@ function WorkspaceShell() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const baseRole =
+    profile?.role === 'parent'
+      ? 'parent'
+      : profile?.role === 'school'
+      ? 'school'
+      : 'teen';
+
+  const activeRole = isLocalDemoEnabled
+    ? profile?.active_demo_role ?? baseRole
+    : baseRole;
+
+  const showTeenTelemetry =
+    profile?.role === 'student' || (isLocalDemoEnabled && activeRole === 'teen');
+
   useEffect(() => {
     if (!user || needsOnboarding || !profile?.onboarding_complete) {
       setUserStats(createEmptyUserStats('guest'));
@@ -445,7 +489,7 @@ function WorkspaceShell() {
       return;
     }
 
-    if (profile.role !== 'student') {
+    if (!showTeenTelemetry) {
       return;
     }
 
@@ -461,7 +505,11 @@ function WorkspaceShell() {
 
     if (reconciledUidRef.current !== user.uid) {
       reconciledUidRef.current = user.uid;
-      void reconcileUserStats(getIdToken);
+      void reconcileUserStats(getIdToken).then((reconciled) => {
+        if (reconciled) {
+          setUserStats(reconciled);
+        }
+      });
       void syncMyStudentSnapshot({
         uid: user.uid,
         fullName: profile.full_name || profile.display_handle,
@@ -471,7 +519,7 @@ function WorkspaceShell() {
     }
 
     return () => unsub();
-  }, [user, needsOnboarding, profile, getIdToken]);
+  }, [user, needsOnboarding, profile, showTeenTelemetry, getIdToken]);
 
   const navigateToVerifyHash = (hash: string) => {
     window.history.pushState({}, '', `/verify/${hash}`);
@@ -482,17 +530,6 @@ function WorkspaceShell() {
     window.history.pushState({}, '', '/');
     setVerifyHash(null);
   };
-
-  const baseRole =
-    profile?.role === 'parent'
-      ? 'parent'
-      : profile?.role === 'school'
-      ? 'school'
-      : 'teen';
-
-  const activeRole = isLocalDemoEnabled
-    ? profile?.active_demo_role ?? baseRole
-    : baseRole;
 
   const wallpaperMood: WallpaperMood = !user || needsOnboarding
     ? 'landing'
@@ -528,12 +565,31 @@ function WorkspaceShell() {
     <div className="relative min-h-screen text-[#0F172A] dark:text-[#F8FAFC] flex flex-col">
       <DynamicWallpaper mood={wallpaperMood} />
 
-      {/* Android 17 Floating Centered Liquid Glass Dock */}
-      <div className="sticky top-0 z-30 px-3 sm:px-6 pt-3 print-hidden">
+      {/* Android 17 Floating Centered Liquid Glass Dock (Scroll-Reactive) */}
+      <div
+        className={`sticky top-0 z-30 px-3 sm:px-6 transition-[padding] duration-300 print-hidden ${
+          dockScrolled ? 'pt-2' : 'pt-3'
+        }`}
+      >
         <header className="max-w-6xl mx-auto flex justify-center">
-          <div className="w-full liquid-glass-dock liquid-specular-rim rounded-full px-3.5 sm:px-5 h-14 sm:h-15 flex items-center justify-between gap-3">
+          <motion.div
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    scale: dockScrolled ? 0.985 : 1,
+                    y: dockScrolled ? 2 : 0,
+                  }
+            }
+            transition={{ type: 'spring', stiffness: 360, damping: 28, mass: 0.75 }}
+            className={`w-full liquid-glass-dock liquid-specular-rim rounded-full flex items-center justify-between gap-2 transition-[height,padding,box-shadow,background-color,border-color] duration-300 ${
+              dockScrolled
+                ? 'liquid-glass-dock-scrolled px-3 sm:px-4 h-12 sm:h-[52px]'
+                : 'px-3.5 sm:px-5 h-14 sm:h-15'
+            }`}
+          >
             {/* Brand Zone */}
-            <div className="flex items-center gap-2.5 shrink-0 pl-1">
+            <div className="relative z-10 flex items-center gap-2.5 shrink-0 pl-1">
               <span className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 via-sky-500 to-emerald-500 flex items-center justify-center shadow-[0_4px_16px_rgba(6,182,212,0.45),inset_0_1.5px_1px_rgba(255,255,255,0.65)]">
                 <Sparkles className="w-3.5 h-3.5 text-white" />
               </span>
@@ -594,8 +650,8 @@ function WorkspaceShell() {
                 </nav>
 
                 {/* Right Fluid Cloud + Controls */}
-                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {profile.role === 'student' && (
+                <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {showTeenTelemetry && (
                     <>
                       <FluidCloudCapsule
                         stats={userStats}
@@ -631,17 +687,17 @@ function WorkspaceShell() {
                         : 'Switch to Obsidian Fluid dark mode'
                     }
                     title={theme === 'dark' ? 'Light Glass Mode' : 'Obsidian Fluid Dark Mode'}
-                    className="p-2 sm:px-2.5 sm:py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="relative z-10 p-2 sm:px-2.5 sm:py-1.5 glass-pill-secondary text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {theme === 'dark' ? (
                       <>
                         <Sun className="w-3.5 h-3.5 text-amber-400" />
-                        <span className="hidden xl:inline">Light</span>
+                        <span className="hidden 2xl:inline">Light</span>
                       </>
                     ) : (
                       <>
                         <Moon className="w-3.5 h-3.5 text-cyan-600" />
-                        <span className="hidden xl:inline">Obsidian</span>
+                        <span className="hidden 2xl:inline">Obsidian</span>
                       </>
                     )}
                   </button>
@@ -698,7 +754,7 @@ function WorkspaceShell() {
                     className="p-2 sm:px-3 sm:py-1.5 glass-pill-secondary text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    <span className="hidden xl:inline">Sign Out</span>
+                    <span className="hidden 2xl:inline">Sign Out</span>
                   </button>
                 </div>
               </>
@@ -709,7 +765,7 @@ function WorkspaceShell() {
                   <span className="whitespace-nowrap shrink-0">Constellation</span>
                   <span className="whitespace-nowrap shrink-0">Parent &amp; School Trust</span>
                 </nav>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="relative z-10 flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={toggleTheme}
@@ -718,7 +774,7 @@ function WorkspaceShell() {
                         ? 'Switch to Light Glass mode'
                         : 'Switch to Obsidian Fluid dark mode'
                     }
-                    className="px-3 py-1.5 rounded-full glass-subcard text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="relative z-10 px-3 py-1.5 glass-pill-secondary text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {theme === 'dark' ? (
                       <>
@@ -755,7 +811,7 @@ function WorkspaceShell() {
                 </div>
               </>
             )}
-          </div>
+          </motion.div>
         </header>
       </div>
 
@@ -768,75 +824,91 @@ function WorkspaceShell() {
         ) : !user ? (
           /* Signed-Out Flagship Hero Split Layout */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center py-4 sm:py-8">
-            <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
-              <div className="space-y-4">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Privacy-first social learning · Ages 14–17</span>
-                </p>
-                <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold text-slate-900 dark:text-white leading-[1.06] tracking-[-0.035em]">
-                  Prove mastery, not hours on a screen.
-                </h1>
-                <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                  Turn study notes, photos, or PDFs into grounded quizzes and 90-second oral defenses, grow an interactive Knowledge Constellation, sprint inside Zero-DM Co-Op rooms, and share verified growth with parents and schools.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 pt-1">
-                <LiquidGlassSurface
-                  as="button"
-                  variant="primary"
-                  magnetic
-                  onClick={signInWithGoogle}
-                  className="px-7 py-3.5 text-sm cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Continue with Google to Enter ProofCraft</span>
-                </LiquidGlassSurface>
-              </div>
-
-              {authError && (
-                <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">{authError}</p>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-                <LiquidGlassSurface
-                  variant="subcard"
-                  hoverTiltMax={5}
-                  pressable
-                  className="p-4"
-                >
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">Zero open DMs</p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    Age-banded circles &amp; silent Co-Op sprints.
+            <motion.div
+              style={{ y: prefersReducedMotion ? 0 : heroTextParallaxY }}
+              className="lg:col-span-6"
+            >
+              <ScrollStaggerGroup className="flex flex-col justify-center space-y-6">
+                <ScrollStaggerItem className="space-y-4">
+                  <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#0E6B76] dark:text-cyan-300">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Privacy-first social learning · Ages 14–17</span>
                   </p>
-                </LiquidGlassSurface>
-                <LiquidGlassSurface
-                  variant="subcard"
-                  hoverTiltMax={5}
-                  pressable
-                  className="p-4"
-                >
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">Minor privacy on</p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    EXIF stripping &amp; zero server AI retention.
+                  <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold text-slate-900 dark:text-white leading-[1.06] tracking-[-0.035em]">
+                    Prove mastery, not hours on a screen.
+                  </h1>
+                  <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                    Turn study notes, photos, or PDFs into grounded quizzes and 90-second oral defenses, grow an interactive Knowledge Constellation, sprint inside Zero-DM Co-Op rooms, and share verified growth with parents and schools.
                   </p>
-                </LiquidGlassSurface>
-                <LiquidGlassSurface
-                  variant="subcard"
-                  hoverTiltMax={5}
-                  pressable
-                  className="p-4"
-                >
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">OTP Trust Portals</p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                    6-digit verified Parent &amp; School linking.
-                  </p>
-                </LiquidGlassSurface>
-              </div>
-            </div>
+                </ScrollStaggerItem>
 
-            <HeroShowcaseStack />
+                <ScrollStaggerItem className="flex flex-wrap items-center gap-4 pt-1">
+                  <LiquidGlassSurface
+                    as="button"
+                    variant="primary"
+                    magnetic
+                    onClick={signInWithGoogle}
+                    className="px-7 py-3.5 text-sm cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Continue with Google to Enter ProofCraft</span>
+                  </LiquidGlassSurface>
+                </ScrollStaggerItem>
+
+                {authError && (
+                  <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">{authError}</p>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+                  <ScrollStaggerItem>
+                    <LiquidGlassSurface
+                      variant="subcard"
+                      hoverTiltMax={5}
+                      pressable
+                      className="p-4 h-full"
+                    >
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Zero open DMs</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                        Age-banded circles &amp; silent Co-Op sprints.
+                      </p>
+                    </LiquidGlassSurface>
+                  </ScrollStaggerItem>
+                  <ScrollStaggerItem>
+                    <LiquidGlassSurface
+                      variant="subcard"
+                      hoverTiltMax={5}
+                      pressable
+                      className="p-4 h-full"
+                    >
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Minor privacy on</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                        EXIF stripping &amp; zero server AI retention.
+                      </p>
+                    </LiquidGlassSurface>
+                  </ScrollStaggerItem>
+                  <ScrollStaggerItem>
+                    <LiquidGlassSurface
+                      variant="subcard"
+                      hoverTiltMax={5}
+                      pressable
+                      className="p-4 h-full"
+                    >
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">OTP Trust Portals</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                        6-digit verified Parent &amp; School linking.
+                      </p>
+                    </LiquidGlassSurface>
+                  </ScrollStaggerItem>
+                </div>
+              </ScrollStaggerGroup>
+            </motion.div>
+
+            <motion.div
+              style={{ y: prefersReducedMotion ? 0 : heroStackParallaxY }}
+              className="lg:col-span-6"
+            >
+              <HeroShowcaseStack />
+            </motion.div>
           </div>
         ) : needsOnboarding || !profile?.onboarding_complete ? (
           <OnboardingScreen />
@@ -845,7 +917,7 @@ function WorkspaceShell() {
           <div className="space-y-6">
             {/* Mobile/Tablet Floating Liquid Glass Tab Dock */}
             {activeRole === 'teen' && (
-              <div className="lg:hidden overflow-x-auto pb-1 print-hidden">
+              <div className="lg:hidden overflow-x-auto no-scrollbar pb-1 print-hidden">
                 <div className="inline-flex items-center gap-1 p-1 rounded-full liquid-glass-dock">
                   {navItems.map((item) => {
                     const active = teenTab === item.id;

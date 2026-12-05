@@ -36,6 +36,7 @@ import {
 } from '../lib/studyStorage';
 import { ProofCrestSvg } from './ProofCrestSvg';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import { ScrollProgressBar, ScrollReveal } from './ScrollReveal';
 
 interface ConstellationViewProps {
   onGoToStudyProof: () => void;
@@ -153,6 +154,7 @@ export function ConstellationView({
   const [circleProjects, setCircleProjects] = useState<CircleProjectDoc[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
+  const passportScrollRef = useRef<HTMLDivElement | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [mintingAchId, setMintingAchId] = useState<string | null>(null);
   const [drawerNotice, setDrawerNotice] = useState<string | null>(null);
@@ -629,7 +631,8 @@ export function ConstellationView({
         <LiquidGlassSurface
           variant="card"
           hoverTiltMax={2}
-          className="lg:col-span-4 p-6 flex flex-col justify-between"
+          className="lg:col-span-4 p-6"
+          contentClassName="flex flex-col justify-between"
         >
           <div className="flex flex-col justify-between h-full space-y-6">
           {!selectedItem ? (
@@ -876,11 +879,13 @@ export function ConstellationView({
       {/* Printable / Verifiable Growth Passport Modal */}
       {passportOpen && (
         <div
+          ref={passportScrollRef}
           role="dialog"
           aria-modal="true"
           aria-label="Verifiable Growth Passport"
           className="fixed inset-0 z-50 bg-[#04060D]/80 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto print-passport-surface"
         >
+          <ScrollProgressBar containerRef={passportScrollRef} />
           <div className="w-full max-w-3xl glass-modal liquid-specular-rim print:bg-white print:text-slate-900 rounded-[28px] overflow-hidden my-auto text-slate-900 dark:text-slate-100">
             {/* Modal Controls (hidden on print) */}
             <div className="px-6 py-4 glass-subcard border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 print-hidden">
@@ -950,12 +955,17 @@ export function ConstellationView({
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {achievements.map((ach) => {
+                    {achievements.map((ach, idx) => {
                       const isParent = ach.verification_level === 'parent';
                       return (
-                        <div
+                        <ScrollReveal
                           key={ach.id}
-                          className="p-4 rounded-2xl glass-subcard print:bg-slate-50 print:border-slate-200 flex items-start gap-3.5"
+                          delay={(idx % 4) * 0.05}
+                          yOffset={18}
+                          amount={0.1}
+                        >
+                        <div
+                          className="p-4 rounded-2xl glass-subcard print:bg-slate-50 print:border-slate-200 flex items-start gap-3.5 h-full"
                         >
                           <div className="shimmer-crest-frame shrink-0">
                             <ProofCrestSvg
@@ -1015,6 +1025,7 @@ export function ConstellationView({
                             </div>
                           </div>
                         </div>
+                        </ScrollReveal>
                       );
                     })}
                   </div>

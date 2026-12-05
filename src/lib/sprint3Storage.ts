@@ -251,11 +251,15 @@ export async function ensureCirclesAndSamplesSeeded(uid: string): Promise<void> 
       }
     }
 
+    const existingApproved = await getDocs(
+      query(collection(db, 'projects'), where('moderation_state', '==', 'approved'))
+    );
+    const existingIds = new Set(existingApproved.docs.map((d) => d.id));
+
     for (const p of SEED_CIRCLE_PROJECTS) {
-      const ref = doc(db, 'projects', p.id);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
-        await setDoc(ref, {
+      if (existingIds.has(p.id)) continue;
+      try {
+        await setDoc(doc(db, 'projects', p.id), {
           owner_id: uid,
           circle_id: p.circle_id,
           age_band: p.age_band,
@@ -272,6 +276,8 @@ export async function ensureCirclesAndSamplesSeeded(uid: string): Promise<void> 
           created_at: serverTimestamp(),
           updated_at: serverTimestamp(),
         });
+      } catch {
+        // Ignore if concurrently seeded by another user
       }
     }
   } catch (err) {

@@ -124,6 +124,50 @@ async function firestoreGetDoc(
   return decodeDocFields((await resp.json()) as FirestoreDocument);
 }
 
+async function firestoreRunOwnerQuery(
+  idToken: string,
+  collectionId: string,
+  ownerField: string,
+  uid: string
+): Promise<Array<{ id: string; data: Record<string, unknown> }>> {
+  const url = `${getFirestoreBaseUrl()}:runQuery`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: ownerField },
+            op: 'EQUAL',
+            value: { stringValue: uid },
+          },
+        },
+        limit: 100,
+      },
+    }),
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`Firestore query error (${collectionId}): ${resp.status} ${errText}`);
+  }
+  const rows = (await resp.json()) as Array<{ document?: FirestoreDocument }>;
+  const results: Array<{ id: string; data: Record<string, unknown> }> = [];
+  for (const row of rows) {
+    if (!row.document?.fields || !row.document.name) continue;
+    const id = row.document.name.split('/').pop() || '';
+    const data = decodeDocFields(row.document);
+    if (id && data) {
+      results.push({ id, data });
+    }
+  }
+  return results;
+}
+
 interface BatchWriteItem {
   collectionName: string;
   docId: string;
@@ -197,6 +241,9 @@ async function sendOtpEmailIfConfigured(params: {
       host,
       port,
       secure: port === 465,
+      connectionTimeout: 4000,
+      greetingTimeout: 4000,
+      socketTimeout: 5000,
       auth: {
         user: smtpUser,
         pass: smtpPass,
@@ -325,11 +372,14 @@ export async function sendVerificationOtp(params: {
   }
 
   const linkCollection = callerRole === 'parent' ? 'parent_links' : 'school_links';
-  const existingLink = await firestoreGetDoc(
+  const ownerField = callerRole === 'parent' ? 'parent_id' : 'school_id';
+  const existingLinks = await firestoreRunOwnerQuery(
     params.idToken,
     linkCollection,
-    `${params.callerUid}_${studentUid}`
-  );
+    ownerField,
+    params.callerUid
+  ).catch(() => []);
+  const existingLink = existingLinks.find((l) => l.id === `${params.callerUid}_${studentUid}`)?.data;
   if (existingLink?.relationship_status === 'verified') {
     throw new Error('CONFLICT: This student is already verified and linked to your account.');
   }

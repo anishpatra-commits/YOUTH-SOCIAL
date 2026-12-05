@@ -12,6 +12,7 @@ import {
 import type { UserStatsDoc } from '../lib/statsStorage';
 import { ProofHeatmap } from './ProofHeatmap';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import { ScrollProgressBar, ScrollReveal } from './ScrollReveal';
 
 interface ProgressStatsViewProps {
   stats: UserStatsDoc;
@@ -111,7 +112,9 @@ export function ProgressStatsView({
 
   return (
     <div className="space-y-8">
+      <ScrollProgressBar />
       {/* Header & Verification Integrity Banner */}
+      <ScrollReveal yOffset={18}>
       <LiquidGlassSurface
         as="section"
         variant="card"
@@ -200,6 +203,7 @@ export function ProgressStatsView({
           </div>
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {/* 4 Builder Telemetry KPI Cards */}
       <section
@@ -207,13 +211,14 @@ export function ProgressStatsView({
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         {/* KPI 1: Active Proof Streak */}
+        <ScrollReveal delay={0}>
         <LiquidGlassSurface
           as="article"
           variant="card"
           pressable
           hoverTiltMax={5}
           pressTiltMax={9}
-          className="p-5"
+          className="p-5 h-full"
         >
           <div className="flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -237,15 +242,17 @@ export function ProgressStatsView({
             </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
 
         {/* KPI 2: Total Days Committed */}
+        <ScrollReveal delay={0.05}>
         <LiquidGlassSurface
           as="article"
           variant="card"
           pressable
           hoverTiltMax={5}
           pressTiltMax={9}
-          className="p-5"
+          className="p-5 h-full"
         >
           <div className="flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -262,15 +269,17 @@ export function ProgressStatsView({
             </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
 
         {/* KPI 3: Bounce-Back Resilience */}
+        <ScrollReveal delay={0.1}>
         <LiquidGlassSurface
           as="article"
           variant="card"
           pressable
           hoverTiltMax={5}
           pressTiltMax={9}
-          className="p-5"
+          className="p-5 h-full"
         >
           <div className="flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -287,15 +296,17 @@ export function ProgressStatsView({
             </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
 
         {/* KPI 4: Verified Craft & Ripples */}
+        <ScrollReveal delay={0.15}>
         <LiquidGlassSurface
           as="article"
           variant="card"
           pressable
           hoverTiltMax={5}
           pressTiltMax={9}
-          className="p-5"
+          className="p-5 h-full"
         >
           <div className="flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -313,9 +324,11 @@ export function ProgressStatsView({
             </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
       </section>
 
       {/* 365-Day Proof Grid Heatmap */}
+      <ScrollReveal>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -335,14 +348,16 @@ export function ProgressStatsView({
           <ProofHeatmap dailyActivity={stats.daily_activity} />
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {/* Skill Balance Breakdown + Co-Op / Recovery Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <ScrollReveal className="lg:col-span-7">
         <LiquidGlassSurface
           as="section"
           variant="card"
           hoverTiltMax={2}
-          className="lg:col-span-7 p-6 sm:p-8"
+          className="p-6 sm:p-8"
         >
           <div className="space-y-6">
           <div className="border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -433,13 +448,15 @@ export function ProgressStatsView({
           </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
 
         {/* How Proof Streak & Rest Shields Work */}
+        <ScrollReveal delay={0.08} className="lg:col-span-5">
         <LiquidGlassSurface
           as="section"
           variant="card"
           hoverTiltMax={2}
-          className="lg:col-span-5 p-6 sm:p-8"
+          className="p-6 sm:p-8"
         >
           <div className="space-y-5">
             <div className="border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -488,6 +505,7 @@ export function ProgressStatsView({
             </ul>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
       </div>
     </div>
   );

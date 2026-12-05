@@ -1,16 +1,22 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   User,
 } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -92,6 +98,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let unsubProfile: (() => void) | undefined;
 
+    void getRedirectResult(auth).catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'Google sign-in redirect failed.';
+      setAuthError(msg);
+    });
+
     const unsubAuth = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthError(null);
@@ -155,7 +166,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (err) {
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const rMsg =
+            redirectErr instanceof Error ? redirectErr.message : 'Google sign-in failed.';
+          setAuthError(rMsg);
+          return;
+        }
+      }
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          'This domain is not authorized for Firebase Google Sign-In. Add localhost to Firebase Console → Authentication → Settings → Authorized domains.'
+        );
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
       setAuthError(msg);
     }
@@ -254,8 +286,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Only provision self-preview family link for Students in local dev/testing mode
     if (isLocalDemoEnabled && role === 'student') {
       const familyLinkRef = doc(db, 'parent_links', `${user.uid}_family`);
-      const familySnap = await getDoc(familyLinkRef);
-      if (!familySnap.exists()) {
+      const existingFamilyLinks = await getDocs(
+        query(collection(db, 'parent_links'), where('parent_id', '==', user.uid))
+      );
+      if (!existingFamilyLinks.docs.some((d) => d.id === `${user.uid}_family`)) {
         batch.set(familyLinkRef, {
           parent_id: user.uid,
           teen_id: user.uid,

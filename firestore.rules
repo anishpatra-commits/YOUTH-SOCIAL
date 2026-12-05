@@ -571,7 +571,10 @@ service cloud.firestore {
 
     // Parent Links collection
     match /parent_links/{linkId} {
-      allow get: if isSignedIn() && isValidId(linkId) && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(linkId) && (
+        (resource == null && linkId.matches('^' + request.auth.uid + '_.*'))
+        || (resource != null && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid))
+      );
       allow list: if isSignedIn() && (existing().parent_id == request.auth.uid || existing().teen_id == request.auth.uid);
       allow create: if isSignedIn()
         && isValidId(linkId)
@@ -605,7 +608,10 @@ service cloud.firestore {
 
     // School Links collection (OTP-verified school-to-student links)
     match /school_links/{linkId} {
-      allow get: if isSignedIn() && isValidId(linkId) && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(linkId) && (
+        (resource == null && linkId.matches('^' + request.auth.uid + '_.*'))
+        || (resource != null && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid))
+      );
       allow list: if isSignedIn() && (existing().school_id == request.auth.uid || existing().student_uid == request.auth.uid);
       allow create: if isSignedIn()
         && isValidId(linkId)
@@ -806,7 +812,10 @@ service cloud.firestore {
 
     // Daily Discovery Progress (capped at 12 cards per day)
     match /discover_progress/{progressId} {
-      allow get: if isSignedIn() && isValidId(progressId) && existing().owner_id == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(progressId) && (
+        (resource == null && progressId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        || (resource != null && existing().owner_id == request.auth.uid)
+      );
       allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(progressId)
@@ -825,7 +834,10 @@ service cloud.firestore {
 
     // Structured Reactions on Possibility Deck cards
     match /discover_reactions/{reactionId} {
-      allow get: if isSignedIn() && isValidId(reactionId) && existing().owner_id == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+        (resource == null && reactionId.matches('^' + request.auth.uid + '_.*'))
+        || (resource != null && existing().owner_id == request.auth.uid)
+      );
       allow list: if isSignedIn() && existing().owner_id == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(reactionId)
@@ -1013,7 +1025,10 @@ service cloud.firestore {
 
     // Circle Projects (Teens CANNOT mutate moderation_state directly; only Admin Safety Queue approves/rejects)
     match /projects/{projectId} {
-      allow get: if isSignedIn() && isValidId(projectId) && (existing().moderation_state == 'approved' || existing().owner_id == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(projectId) && (
+        (resource == null && projectId.matches('^seed_circle_proj_.*'))
+        || (resource != null && (existing().moderation_state == 'approved' || existing().owner_id == request.auth.uid))
+      );
       allow list: if isSignedIn() && (existing().moderation_state == 'approved' || existing().owner_id == request.auth.uid);
       allow create: if isSignedIn()
         && isValidId(projectId)

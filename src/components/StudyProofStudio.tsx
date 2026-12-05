@@ -127,6 +127,7 @@ export function StudyProofStudio({
   const [achievementMinted, setAchievementMinted] = useState(false);
   const [constellationStatus, setConstellationStatus] = useState<string | null>(null);
   const [quizBadgeSvg, setQuizBadgeSvg] = useState<string>('');
+  const [quizBadgeHash, setQuizBadgeHash] = useState<string | null>(null);
   const [quizBadgeNotice, setQuizBadgeNotice] = useState<string | null>(null);
 
   // Live Oral Defense state
@@ -174,6 +175,7 @@ export function StudyProofStudio({
     setAchievementMinted(false);
     setConstellationStatus(null);
     setQuizBadgeSvg('');
+    setQuizBadgeHash(null);
     setQuizBadgeNotice(null);
     setOralResult(null);
     setSafetyFeedback(null);
@@ -319,6 +321,7 @@ export function StudyProofStudio({
           if (badgeData.cryptographic_hash) {
             finalHash = badgeData.cryptographic_hash;
           }
+          setQuizBadgeHash(finalHash);
           if (badgeData.proof_artifact_svg) {
             mintedBadgeSvg = badgeData.proof_artifact_svg;
             setQuizBadgeSvg(mintedBadgeSvg);
@@ -567,9 +570,12 @@ export function StudyProofStudio({
     setAchievementMinted(false);
     setConstellationStatus(null);
     setQuizBadgeSvg('');
+    setQuizBadgeHash(null);
     setQuizBadgeNotice(null);
     setOralResult(null);
     setSafetyFeedback(null);
+    setUploadedFile(null);
+    setUploadError(null);
     setPostSaved(false);
     setPostReflection('');
   };
@@ -916,7 +922,7 @@ export function StudyProofStudio({
                     </button>
                   )}
                   <span className="font-mono text-xs text-[#0E6B76] dark:text-sky-300 shrink-0">
-                    Hash {gradeResult.cryptographic_hash?.slice(0, 10)}
+                    Hash {(quizBadgeHash || gradeResult.cryptographic_hash)?.slice(0, 10)}
                   </span>
                 </div>
               </div>
@@ -929,8 +935,8 @@ export function StudyProofStudio({
                   <RefreshCw className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      {gradeResult.missed_tags.length} concept
-                      {gradeResult.missed_tags.length === 1 ? '' : 's'} need one more pass
+                      {gradeResult.missed_tags.length}{' '}
+                      {gradeResult.missed_tags.length === 1 ? 'concept needs' : 'concepts need'} one more pass
                     </p>
                     <p className="text-xs text-slate-700 dark:text-emerald-100/90 mt-0.5">
                       Focus areas: {gradeResult.missed_tags.join(' · ')}. Review the feedback below and complete this quick recovery check to earn your Demonstrated badge.

@@ -31,6 +31,7 @@ import {
   type UserStatsDoc,
 } from '../lib/statsStorage';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import { ScrollProgressBar, ScrollReveal } from './ScrollReveal';
 
 export function SchoolPortalView() {
   const { user, profile, getIdToken } = useAuth();
@@ -143,7 +144,9 @@ export function SchoolPortalView() {
 
   return (
     <div className="space-y-8">
+      <ScrollProgressBar />
       {/* Institution Header */}
+      <ScrollReveal yOffset={18}>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
         <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -235,9 +238,11 @@ export function SchoolPortalView() {
         </div>
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
 
       {/* Pending Invitations */}
       {pendingInvites.length > 0 && (
+        <ScrollReveal>
         <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
           <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-white/10 pb-3">
@@ -307,9 +312,11 @@ export function SchoolPortalView() {
           </div>
           </div>
         </LiquidGlassSurface>
+        </ScrollReveal>
       )}
 
       {/* Verified School Circle Roster */}
+      <ScrollReveal>
       <LiquidGlassSurface as="section" variant="card" hoverTiltMax={1.5} className="p-6 sm:p-8">
         <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-white/10 pb-4">
@@ -336,20 +343,20 @@ export function SchoolPortalView() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {verifiedRoster.map((member) => {
+            {verifiedRoster.map((member, idx) => {
               const st = statsByStudent[member.student_uid] ?? createEmptyUserStats(member.student_uid);
               const snap = snapshotsByStudent[member.student_uid];
               const verifiedBadgesCount =
                 snap?.achievements_summary.filter((a) => a.verification_level === 'parent').length ?? 0;
 
               return (
+                <ScrollReveal key={member.id} delay={(idx % 2) * 0.06} className="h-full">
                 <LiquidGlassSurface
-                  key={member.id}
                   variant="subcard"
                   pressable
                   hoverTiltMax={4}
                   pressTiltMax={7}
-                  className="p-5"
+                  className="p-5 h-full"
                 >
                   <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
@@ -413,12 +420,14 @@ export function SchoolPortalView() {
                   )}
                   </div>
                 </LiquidGlassSurface>
+                </ScrollReveal>
               );
             })}
           </div>
         )}
         </div>
       </LiquidGlassSurface>
+      </ScrollReveal>
     </div>
   );
 }
