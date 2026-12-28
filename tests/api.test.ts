@@ -75,4 +75,10 @@ describe('Express API Auth Boundaries & Health Endpoint', () => {
       assert.equal(resp.status, 401);
     });
   }
+
+  it('initializes static SPA fallback mode cleanly (Express 5 compatible)', async () => {
+    const staticCreated = await createProofCraftServer({ attachVite: false, serveStatic: true });
+    assert.ok(staticCreated.app);
+    staticCreated.wss.close();
+  });
 });
