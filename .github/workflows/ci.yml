@@ -37,8 +37,8 @@ jobs:
       - name: ESLint & Firebase Security Rules lint
         run: npm run lint:rules
 
-      - name: Firestore security rules verification tests
-        run: npm run test:rules
+      - name: Firestore rules, privacy, stats & API test suite
+        run: npm test
 
       - name: Production Vite client build
         run: npm run build

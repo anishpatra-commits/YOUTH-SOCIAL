@@ -107,7 +107,16 @@ const ALLOWED_UPLOAD_MIMES = new Set([
   'application/pdf',
 ]);
 
-async function startServer() {
+export interface ProofCraftServerOptions {
+  attachVite?: boolean;
+  serveStatic?: boolean;
+}
+
+export async function createProofCraftServer(options: ProofCraftServerOptions = {}) {
+  const {
+    attachVite = process.env.NODE_ENV !== 'production',
+    serveStatic = process.env.NODE_ENV === 'production',
+  } = options;
   const app = express();
   app.use(express.json({ limit: '12mb' }));
 
@@ -116,7 +125,14 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({
+      status: 'ok',
+      service: 'proofcraft-api',
+      version: '2.1.0',
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      smtpConfigured: Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()),
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.post('/api/study-proof/generate', async (req, res) => {
@@ -938,14 +954,14 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (attachVite) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
+  } else if (serveStatic) {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
@@ -1062,13 +1078,22 @@ async function startServer() {
     });
   });
 
-  const PORT = 3000;
+  return { app, server, wss };
+}
+
+async function startServer() {
+  const { server } = await createProofCraftServer();
+  const PORT = Number(process.env.PORT) || 3000;
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`ProofCraft server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Fatal server startup error:', err);
-  process.exit(1);
-});
+const isEntryModule = Boolean(process.argv[1] && path.resolve(process.argv[1]) === __filename);
+
+if (isEntryModule) {
+  startServer().catch((err) => {
+    console.error('Fatal server startup error:', err);
+    process.exit(1);
+  });
+}

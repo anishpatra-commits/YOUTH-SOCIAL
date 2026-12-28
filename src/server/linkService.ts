@@ -218,6 +218,36 @@ export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+/**
+ * Generates an OTP preimage and double-hashed SHA-256 verifier compatible with Firestore hashing.sha256().
+ */
+export function createOtpChallenge(
+  requestId: string,
+  otp: string,
+  pepper: string = getOtpPepper()
+): { preimage: string; otpVerifier: string } {
+  const preimage = sha256Hex(`${pepper}:${requestId}:${otp}`);
+  const otpVerifier = sha256Hex(preimage);
+  return { preimage, otpVerifier };
+}
+
+/**
+ * Constant-time SHA-256 verification against a stored OTP verifier hex string.
+ */
+export function verifyOtpChallenge(
+  requestId: string,
+  candidateCode: string,
+  expectedVerifier: string,
+  pepper: string = getOtpPepper()
+): { valid: boolean; preimage: string; candidateVerifier: string } {
+  const preimage = sha256Hex(`${pepper}:${requestId}:${candidateCode}`);
+  const candidateVerifier = sha256Hex(preimage);
+  const a = Buffer.from(candidateVerifier, 'utf8');
+  const b = Buffer.from(expectedVerifier, 'utf8');
+  const valid = a.length === b.length && crypto.timingSafeEqual(a, b);
+  return { valid, preimage, candidateVerifier };
+}
+
 async function sendOtpEmailIfConfigured(params: {
   toEmail: string;
   code: string;
@@ -386,8 +416,7 @@ export async function sendVerificationOtp(params: {
 
   const requestId = `lvr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const otp = String(crypto.randomInt(100000, 1000000));
-  const preimage = sha256Hex(`${getOtpPepper()}:${requestId}:${otp}`);
-  const otpVerifier = sha256Hex(preimage);
+  const { otpVerifier } = createOtpChallenge(requestId, otp);
   const expiresAtIso = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
   const requesterName = String(callerDoc.full_name || callerDoc.display_handle || 'Guardian');
@@ -499,10 +528,13 @@ export async function verifyOtpAndCreateLink(params: {
     throw new Error('PRECONDITION_FAILED: Too many invalid code attempts. Request a new code.');
   }
 
-  const candidatePreimage = sha256Hex(`${getOtpPepper()}:${params.requestId}:${cleanCode}`);
-  const candidateVerifier = sha256Hex(candidatePreimage);
+  const { valid: otpMatches, preimage: candidatePreimage } = verifyOtpChallenge(
+    params.requestId,
+    cleanCode,
+    String(reqDoc.otp_verifier || '')
+  );
 
-  if (candidateVerifier !== reqDoc.otp_verifier) {
+  if (!otpMatches) {
     const nextAttempts = attempts + 1;
     const nextStatus = nextAttempts >= 5 ? 'expired' : 'pending';
     await firestoreBatchCommit(params.idToken, [

@@ -274,19 +274,19 @@ function parseUtcDateKey(dateKey: string): Date {
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 }
 
-function addDaysToDateKey(dateKey: string, deltaDays: number): string {
+export function addDaysToDateKey(dateKey: string, deltaDays: number): string {
   const dt = parseUtcDateKey(dateKey);
   dt.setUTCDate(dt.getUTCDate() + deltaDays);
   return getUtcDateKey(dt);
 }
 
-function diffDaysBetweenKeys(earlierKey: string, laterKey: string): number {
+export function diffDaysBetweenKeys(earlierKey: string, laterKey: string): number {
   const a = parseUtcDateKey(earlierKey).getTime();
   const b = parseUtcDateKey(laterKey).getTime();
   return Math.round((b - a) / 86_400_000);
 }
 
-function computeIntensityLevel(actionsCount: number): number {
+export function computeIntensityLevel(actionsCount: number): number {
   if (actionsCount <= 0) return 0;
   if (actionsCount === 1) return 1;
   if (actionsCount === 2) return 2;
@@ -294,7 +294,7 @@ function computeIntensityLevel(actionsCount: number): number {
   return 4;
 }
 
-function defaultStatsRecord(uid: string): UserStatsRecord {
+export function defaultStatsRecord(uid: string): UserStatsRecord {
   return {
     uid,
     owner_id: uid,
@@ -321,7 +321,7 @@ function defaultStatsRecord(uid: string): UserStatsRecord {
   };
 }
 
-function parseUserStatsDoc(uid: string, raw: Record<string, unknown> | null): UserStatsRecord {
+export function parseUserStatsDoc(uid: string, raw: Record<string, unknown> | null): UserStatsRecord {
   if (!raw) return defaultStatsRecord(uid);
   const rawDaily =
     typeof raw.daily_activity === 'object' && raw.daily_activity !== null
@@ -386,7 +386,7 @@ function parseUserStatsDoc(uid: string, raw: Record<string, unknown> | null): Us
   };
 }
 
-function pruneDailyActivity(
+export function pruneDailyActivity(
   daily: Record<string, DailyActivityEntry>
 ): Record<string, DailyActivityEntry> {
   const keys = Object.keys(daily).sort();
@@ -399,7 +399,7 @@ function pruneDailyActivity(
   return next;
 }
 
-function reconcileMissingDays(stats: UserStatsRecord, todayKey: string): { changed: boolean } {
+export function reconcileMissingDays(stats: UserStatsRecord, todayKey: string): { changed: boolean } {
   if (!stats.last_active_date || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(stats.last_active_date)) {
     return { changed: false };
   }
@@ -607,6 +607,81 @@ export async function syncUserPortfolioStats(params: {
   return stats;
 }
 
+/**
+ * Applies a single verified learning/trust event onto a UserStatsRecord
+ * without mutating anything if cleanEventId has already been counted.
+ */
+export function applyVerifiedEventToStatsRecord(
+  stats: UserStatsRecord,
+  params: {
+    todayKey: string;
+    eventType: ProofEventType;
+    cleanEventId: string;
+    recoveryVerified?: boolean;
+    conceptsMasteredDelta?: number;
+  }
+): { counted: boolean } {
+  if (stats.counted_event_ids.includes(params.cleanEventId)) {
+    return { counted: false };
+  }
+
+  // Reconcile any missed days before applying today's verified event
+  reconcileMissingDays(stats, params.todayKey);
+
+  const existingToday = stats.daily_activity[params.todayKey];
+  const wasAlreadyActiveToday = existingToday?.status === 'active' && existingToday.actions_count > 0;
+
+  if (!wasAlreadyActiveToday) {
+    stats.current_proof_streak += 1;
+    stats.total_days_committed += 1;
+    stats.consecutive_active_days += 1;
+    stats.best_proof_streak = Math.max(stats.best_proof_streak, stats.current_proof_streak);
+
+    if (stats.consecutive_active_days > 0 && stats.consecutive_active_days % 5 === 0) {
+      stats.rest_shields_available = Math.min(2, stats.rest_shields_available + 1);
+    }
+  }
+
+  const prevBreakdown = existingToday?.breakdown ?? {};
+  const nextActionsCount = (existingToday?.actions_count ?? 0) + 1;
+  const nextBreakdown: Record<string, number> = {
+    ...prevBreakdown,
+    [params.eventType]: (prevBreakdown[params.eventType] ?? 0) + 1,
+  };
+
+  stats.daily_activity[params.todayKey] = {
+    actions_count: nextActionsCount,
+    intensity_level: computeIntensityLevel(nextActionsCount),
+    status: 'active',
+    breakdown: nextBreakdown,
+  };
+  stats.daily_activity = pruneDailyActivity(stats.daily_activity);
+  stats.last_active_date = params.todayKey;
+
+  if (params.eventType === 'quiz') {
+    stats.category_counts.Learning += 1;
+    if (params.recoveryVerified) {
+      stats.bounce_back_recoveries += 1;
+      stats.category_counts.Resilience += 1;
+    }
+  } else if (params.eventType === 'live_oral') {
+    stats.category_counts.Learning += 1;
+    stats.category_counts.Practice += 1;
+  } else if (params.eventType === 'coop_sprint') {
+    stats.coop_sprints_completed += 1;
+    stats.category_counts.Practice += 1;
+  } else if (params.eventType === 'parent_verified') {
+    stats.category_counts.Creation += 1;
+  }
+
+  if (params.conceptsMasteredDelta && params.conceptsMasteredDelta > 0) {
+    stats.concepts_mastered_count += Math.min(10, Math.round(params.conceptsMasteredDelta));
+  }
+
+  stats.counted_event_ids = [...stats.counted_event_ids, params.cleanEventId].slice(-100);
+  return { counted: true };
+}
+
 export async function recordVerifiedProofEvent(params: {
   idToken: string;
   uid: string;
@@ -698,60 +773,13 @@ export async function recordVerifiedProofEvent(params: {
     }
   }
 
-  // Reconcile any missed days before applying today's verified event
-  reconcileMissingDays(stats, todayKey);
-
-  const existingToday = stats.daily_activity[todayKey];
-  const wasAlreadyActiveToday = existingToday?.status === 'active' && existingToday.actions_count > 0;
-
-  if (!wasAlreadyActiveToday) {
-    stats.current_proof_streak += 1;
-    stats.total_days_committed += 1;
-    stats.consecutive_active_days += 1;
-    stats.best_proof_streak = Math.max(stats.best_proof_streak, stats.current_proof_streak);
-
-    if (stats.consecutive_active_days > 0 && stats.consecutive_active_days % 5 === 0) {
-      stats.rest_shields_available = Math.min(2, stats.rest_shields_available + 1);
-    }
-  }
-
-  const prevBreakdown = existingToday?.breakdown ?? {};
-  const nextActionsCount = (existingToday?.actions_count ?? 0) + 1;
-  const nextBreakdown: Record<string, number> = {
-    ...prevBreakdown,
-    [params.eventType]: (prevBreakdown[params.eventType] ?? 0) + 1,
-  };
-
-  stats.daily_activity[todayKey] = {
-    actions_count: nextActionsCount,
-    intensity_level: computeIntensityLevel(nextActionsCount),
-    status: 'active',
-    breakdown: nextBreakdown,
-  };
-  stats.daily_activity = pruneDailyActivity(stats.daily_activity);
-  stats.last_active_date = todayKey;
-
-  if (params.eventType === 'quiz') {
-    stats.category_counts.Learning += 1;
-    if (recoveryVerified) {
-      stats.bounce_back_recoveries += 1;
-      stats.category_counts.Resilience += 1;
-    }
-  } else if (params.eventType === 'live_oral') {
-    stats.category_counts.Learning += 1;
-    stats.category_counts.Practice += 1;
-  } else if (params.eventType === 'coop_sprint') {
-    stats.coop_sprints_completed += 1;
-    stats.category_counts.Practice += 1;
-  } else if (params.eventType === 'parent_verified') {
-    stats.category_counts.Creation += 1;
-  }
-
-  if (params.conceptsMasteredDelta && params.conceptsMasteredDelta > 0) {
-    stats.concepts_mastered_count += Math.min(10, Math.round(params.conceptsMasteredDelta));
-  }
-
-  stats.counted_event_ids = [...stats.counted_event_ids, cleanEventId].slice(-100);
+  applyVerifiedEventToStatsRecord(stats, {
+    todayKey,
+    eventType: params.eventType,
+    cleanEventId,
+    recoveryVerified,
+    conceptsMasteredDelta: params.conceptsMasteredDelta,
+  });
 
   const portfolio =
     targetStatsUid === params.uid

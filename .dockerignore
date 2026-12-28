@@ -1,0 +1,15 @@
+node_modules
+dist
+build
+coverage
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.aistudio
+*.log
+docs/screenshots
+tests
+firestore.rules.test.ts
+ProofCraft- Master Feature & QA.md

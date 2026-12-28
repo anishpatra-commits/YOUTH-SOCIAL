@@ -13,9 +13,36 @@ Built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v4**, **Moti
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore_%26_Auth-FFCA28?style=flat-square&logo=firebase&logoColor=black)](#security--minor-privacy-dpdp--coppa)
 [![Gemini API](https://img.shields.io/badge/Gemini-v1beta_Free_Tier-4285F4?style=flat-square&logo=google&logoColor=white)](#system-architecture)
 
-[Features](#core-features) · [System Architecture](#system-architecture) · [Project Layout](#architecture--directory-structure) · [Quick Start](#getting-started-local-setup) · [API Routes](#api-surface) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Screenshots](#visual-showcase) · [Features](#core-features) · [Architecture](docs/ARCHITECTURE.md) · [Benchmarks](#engineering-benchmarks) · [Quick Start](#getting-started-local-setup) · [Docker](#docker-production-build) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 </div>
+
+---
+
+## Visual Showcase
+
+| Obsidian Fluid (Default Dark UI) | Spatial Daylight (Light Glass UI) |
+| :---: | :---: |
+| ![Obsidian Fluid Landing & Verified Concept Graph](docs/screenshots/hero-obsidian-dark.png) | ![Spatial Daylight Landing Theme](docs/screenshots/hero-spatial-light.png) |
+
+| 90s Live Voice Defense (`gemini-4-live`) | Public Cryptographic Verification (`/verify/:hash`) |
+| :---: | :---: |
+| ![90-Second Oral Defense Studio](docs/screenshots/live-oral-defense.png) | ![SHA-256 Proof Crest Public Verification](docs/screenshots/cryptographic-verify.png) |
+
+| Bounded 12-Card Possibility Deck | Pre-Publish PII Safety Shield |
+| :---: | :---: |
+| ![Possibility Deck with Structured Reactions](docs/screenshots/possibility-deck.png) | ![Circles Safety Shield Blocking School/Phone Leaks](docs/screenshots/safety-shield.png) |
+
+---
+
+## Engineering Benchmarks
+
+| Engineering Metric | Measured Result |
+| :--- | :--- |
+| **Entry JS Bundle (Vite 8 / Rolldown)** | **`70.53 kB`** (`21.50 kB` gzipped) — **94.4% smaller** than initial `1,259.48 kB` monolith; `0` chunk size warnings |
+| **Automated Test Coverage** | **`29`** Firestore Security Rules & adversarial vectors + **`29`** unit/API integration tests (`npm test`) |
+| **Client Secret Exposure** | **`0` leaks** enforced automatically in CI across `dist/` |
+| **Runtime Resilience** | Automatic `gemini-4-hydrogen` → `3.5-flash-lite` → `3.1-flash-lite` quota fallback + SMTP-free in-app OTP inbox |
 
 ---
 
@@ -155,7 +182,7 @@ All `/api/*` endpoints run through [server.ts](server.ts) and authenticate reque
 ## Getting Started (Local Setup)
 
 ### Prerequisites
-- **Node.js** `20+` (includes `npm`)
+- **Node.js** `22.6+` (`>=22.6.0` recommended for native `--experimental-strip-types` test execution)
 - A **Gemini API Key** from [Google AI Studio](https://aistudio.google.com/)
 - A **Firebase project** with Google Sign-In enabled (`localhost` added under **Firebase Console → Authentication → Settings → Authorized domains**)
 
@@ -196,16 +223,29 @@ Open **http://localhost:3000/** in your browser.
 
 ---
 
+### Docker Production Build
+
+Build and run the multi-stage non-root container (`Dockerfile`) with `/api/health` readiness probes:
+
+```bash
+docker build -t proofcraft:2.1.0 .
+docker run -d -p 3000:3000 --env-file .env.local --name proofcraft proofcraft:2.1.0
+```
+
+---
+
 ## Available Scripts & Quality Checks
 
 | Command | Purpose |
 | :--- | :--- |
 | `npm run dev` | Starts Express API, WebSocket server, and Vite HMR middleware on port `3000` |
-| `npm run build` | Compiles production client assets into `dist/` |
-| `npm run start` | Runs the production server (`node server.ts`) |
+| `npm run build` | Compiles code-split production client assets into `dist/` |
+| `npm run start` | Runs the production Express + static server on `PORT` (default `3000`) |
 | `npm run lint` | Runs TypeScript type-checking (`tsc --noEmit`) |
 | `npm run lint:rules` | Runs ESLint + Firebase Security Rules lint (`eslint .`) |
-| `npm run test:rules` | Executes the Firestore Security Rules & adversarial payload test suite |
+| `npm run test:rules` | Executes the Firestore Security Rules & adversarial payload test suite (`29` invariants) |
+| `npm test` | Runs Firestore Rules tests + privacy, stats, and API integration tests (`node --test`) |
+| `npm run check` | Full CI gate: `lint` + `lint:rules` + `test` + `build` |
 
 ---
 
@@ -220,6 +260,8 @@ Open **http://localhost:3000/** in your browser.
 
 ## Documentation, Governance & License
 
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Trust boundaries, sequence & ER diagrams, degradation matrix & bundle architecture
+- [Dockerfile](Dockerfile) — Production multi-stage Node 24 container with non-root user & healthcheck
 - [LICENSE](LICENSE) — MIT Open Source License
 - [SECURITY.md](SECURITY.md) — Privacy model, secret management, and Firestore rule invariants
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Developer workflow, UI/motion constraints, and PR checklist

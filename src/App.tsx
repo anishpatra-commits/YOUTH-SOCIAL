@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   motion,
   useMotionValueEvent,
@@ -29,18 +29,6 @@ import {
   ScrollStaggerItem,
 } from './components/ScrollReveal';
 import { FluidCloudCapsule } from './components/FluidCloudCapsule';
-import { StudyProofStudio } from './components/StudyProofStudio';
-import { TeenAchievementsPanel } from './components/TeenAchievementsPanel';
-import { ParentInboxView } from './components/ParentInboxView';
-import { DiscoverDeckView } from './components/DiscoverDeckView';
-import { ConstellationView } from './components/ConstellationView';
-import { CirclesView } from './components/CirclesView';
-import { AdminSafetyQueueView } from './components/AdminSafetyQueueView';
-import { VerifyPassportPage } from './components/VerifyPassportPage';
-import { ProgressStatsView } from './components/ProgressStatsView';
-import { OnboardingScreen } from './components/OnboardingScreen';
-import { LinkRequestsBell } from './components/LinkRequestsBell';
-import { SchoolPortalView } from './components/SchoolPortalView';
 import { syncMyStudentSnapshot } from './lib/linkStorage';
 import {
   createEmptyUserStats,
@@ -48,6 +36,51 @@ import {
   subscribeToUserStats,
   type UserStatsDoc,
 } from './lib/statsStorage';
+
+const StudyProofStudio = lazy(() =>
+  import('./components/StudyProofStudio').then((m) => ({ default: m.StudyProofStudio }))
+);
+const TeenAchievementsPanel = lazy(() =>
+  import('./components/TeenAchievementsPanel').then((m) => ({ default: m.TeenAchievementsPanel }))
+);
+const ParentInboxView = lazy(() =>
+  import('./components/ParentInboxView').then((m) => ({ default: m.ParentInboxView }))
+);
+const DiscoverDeckView = lazy(() =>
+  import('./components/DiscoverDeckView').then((m) => ({ default: m.DiscoverDeckView }))
+);
+const ConstellationView = lazy(() =>
+  import('./components/ConstellationView').then((m) => ({ default: m.ConstellationView }))
+);
+const CirclesView = lazy(() =>
+  import('./components/CirclesView').then((m) => ({ default: m.CirclesView }))
+);
+const AdminSafetyQueueView = lazy(() =>
+  import('./components/AdminSafetyQueueView').then((m) => ({ default: m.AdminSafetyQueueView }))
+);
+const VerifyPassportPage = lazy(() =>
+  import('./components/VerifyPassportPage').then((m) => ({ default: m.VerifyPassportPage }))
+);
+const ProgressStatsView = lazy(() =>
+  import('./components/ProgressStatsView').then((m) => ({ default: m.ProgressStatsView }))
+);
+const OnboardingScreen = lazy(() =>
+  import('./components/OnboardingScreen').then((m) => ({ default: m.OnboardingScreen }))
+);
+const LinkRequestsBell = lazy(() =>
+  import('./components/LinkRequestsBell').then((m) => ({ default: m.LinkRequestsBell }))
+);
+const SchoolPortalView = lazy(() =>
+  import('./components/SchoolPortalView').then((m) => ({ default: m.SchoolPortalView }))
+);
+
+function WorkspaceFallbackCard({ label = 'Loading ProofCraft module...' }: { label?: string }) {
+  return (
+    <div className="liquid-glass-card rounded-3xl p-8 text-center text-sm text-slate-600 dark:text-slate-300">
+      {label}
+    </div>
+  );
+}
 
 type TeenTab =
   | 'discover'
@@ -546,7 +579,9 @@ function WorkspaceShell() {
       <div className="relative min-h-screen">
         <DynamicWallpaper mood="constellation" />
         <div className="relative z-10">
-          <VerifyPassportPage hash={verifyHash} onBackHome={navigateHome} />
+          <Suspense fallback={<div className="max-w-3xl mx-auto px-6 py-16"><WorkspaceFallbackCard label="Loading verification registry..." /></div>}>
+            <VerifyPassportPage hash={verifyHash} onBackHome={navigateHome} />
+          </Suspense>
         </div>
       </div>
     );
@@ -674,7 +709,9 @@ function WorkspaceShell() {
                           setTeenTab('circles');
                         }}
                       />
-                      <LinkRequestsBell />
+                      <Suspense fallback={null}>
+                        <LinkRequestsBell />
+                      </Suspense>
                     </>
                   )}
 
@@ -911,7 +948,9 @@ function WorkspaceShell() {
             </motion.div>
           </div>
         ) : needsOnboarding || !profile?.onboarding_complete ? (
-          <OnboardingScreen />
+          <Suspense fallback={<WorkspaceFallbackCard label="Loading onboarding..." />}>
+            <OnboardingScreen />
+          </Suspense>
         ) : (
           /* Signed-In Workspace */
           <div className="space-y-6">
@@ -996,36 +1035,38 @@ function WorkspaceShell() {
               )}
             </div>
 
-            {activeRole === 'teen' ? (
-              teenTab === 'discover' ? (
-                <DiscoverDeckView />
-              ) : teenTab === 'studio' ? (
-                <StudyProofStudio
-                  onOpenConstellation={() => setTeenTab('constellation')}
-                />
-              ) : teenTab === 'progress' ? (
-                <ProgressStatsView
-                  stats={userStats}
-                  onGoToStudyProof={() => setTeenTab('studio')}
-                  onGoToCircles={() => setTeenTab('circles')}
-                />
-              ) : teenTab === 'constellation' ? (
-                <ConstellationView
-                  onGoToStudyProof={() => setTeenTab('studio')}
-                  onOpenVerifyHash={navigateToVerifyHash}
-                />
-              ) : teenTab === 'circles' ? (
-                <CirclesView />
+            <Suspense fallback={<WorkspaceFallbackCard />}>
+              {activeRole === 'teen' ? (
+                teenTab === 'discover' ? (
+                  <DiscoverDeckView />
+                ) : teenTab === 'studio' ? (
+                  <StudyProofStudio
+                    onOpenConstellation={() => setTeenTab('constellation')}
+                  />
+                ) : teenTab === 'progress' ? (
+                  <ProgressStatsView
+                    stats={userStats}
+                    onGoToStudyProof={() => setTeenTab('studio')}
+                    onGoToCircles={() => setTeenTab('circles')}
+                  />
+                ) : teenTab === 'constellation' ? (
+                  <ConstellationView
+                    onGoToStudyProof={() => setTeenTab('studio')}
+                    onOpenVerifyHash={navigateToVerifyHash}
+                  />
+                ) : teenTab === 'circles' ? (
+                  <CirclesView />
+                ) : (
+                  <TeenAchievementsPanel />
+                )
+              ) : activeRole === 'parent' ? (
+                <ParentInboxView />
+              ) : activeRole === 'school' ? (
+                <SchoolPortalView />
               ) : (
-                <TeenAchievementsPanel />
-              )
-            ) : activeRole === 'parent' ? (
-              <ParentInboxView />
-            ) : activeRole === 'school' ? (
-              <SchoolPortalView />
-            ) : (
-              <AdminSafetyQueueView />
-            )}
+                <AdminSafetyQueueView />
+              )}
+            </Suspense>
           </div>
         )}
       </main>
