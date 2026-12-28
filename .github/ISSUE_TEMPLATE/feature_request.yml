@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose a privacy-first improvement to ProofCraft
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ProofCraft follows strict **anti-vanity** and **DPDP / COPPA minor privacy** principles. Feature proposals must avoid open DMs, public follower counts, or model training retention (`store: false`).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What learner, parent, or educator problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the expected behavior and UI/API flow.
+    validations:
+      required: true
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Privacy & Design Alignment
+      options:
+        - label: No infinite feeds, likes, follower counts, or open text DMs
+          required: true
+        - label: Preserves teen privacy & server-side verification guarantees
+          required: true

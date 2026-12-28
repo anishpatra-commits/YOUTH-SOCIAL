@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Child-Safety Disclosure Policy
+    url: https://github.com/anishpatra-commits/YOUTH-SOCIAL/blob/main/SECURITY.md
+    about: Please review SECURITY.md before reporting sensitive or privacy issues.

@@ -6,12 +6,14 @@
 
 Built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v4**, **Motion**, **Express + WebSockets**, **Firebase Firestore**, and the **Google Gemini Interactions & Live APIs** in an **Android 17 Material 3 Expressive Liquid Glass UI**.
 
+[![CI](https://github.com/anishpatra-commits/YOUTH-SOCIAL/actions/workflows/ci.yml/badge.svg)](https://github.com/anishpatra-commits/YOUTH-SOCIAL/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](#tech-stack)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](#tech-stack)
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore_%26_Auth-FFCA28?style=flat-square&logo=firebase&logoColor=black)](#security--minor-privacy-dpdp--coppa)
-[![Gemini API](https://img.shields.io/badge/Gemini-v1beta_Free_Tier-4285F4?style=flat-square&logo=google&logoColor=white)](#ai--gemini-architecture)
+[![Gemini API](https://img.shields.io/badge/Gemini-v1beta_Free_Tier-4285F4?style=flat-square&logo=google&logoColor=white)](#system-architecture)
 
-[Features](#core-features) · [Architecture](#architecture--directory-structure) · [Quick Start](#getting-started-local-setup) · [API Routes](#api-surface) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Features](#core-features) · [System Architecture](#system-architecture) · [Project Layout](#architecture--directory-structure) · [Quick Start](#getting-started-local-setup) · [API Routes](#api-surface) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -69,6 +71,19 @@ Traditional social apps optimize for infinite feeds, follower counts, and public
 | **Backend & Realtime** | Node.js, Express (`^4.21.2`), `tsx` (`^4.21.0`), `ws` WebSocket Server (`^8.23.1`), Nodemailer (`^10.6.3`), `dotenv` |
 | **Database & Auth** | Firebase Authentication (Google Sign-In) & Cloud Firestore (`^13.4.0`) with strict security rules |
 | **AI (Gemini `v1beta`)** | `@google/genai` (`^3.7.0`) — `gemini-4-hydrogen` (with automatic `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` fallback), `gemini-4-live`, `gemini-decision-1`, `gemini-embedding-2` |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    Client["React 19 + Liquid Glass UI (Vite 8)"] -->|Firebase ID Token + EXIF-Stripped Input| API["Express API & WS Server (server.ts)"]
+    Client -->|Scoped Queries & Auth| Rules["Cloud Firestore + firestore.rules"]
+    API -->|v1beta store: false + Fallback Chain| Gemini["Gemini Interactions, Live & Embeddings"]
+    API -->|Salted SHA-256 OTP| Mail["Nodemailer SMTP / In-App Link Inbox"]
+    API -->|Caller-Scoped Token| Rules
+```
 
 ---
 
@@ -189,8 +204,8 @@ Open **http://localhost:3000/** in your browser.
 | `npm run build` | Compiles production client assets into `dist/` |
 | `npm run start` | Runs the production server (`node server.ts`) |
 | `npm run lint` | Runs TypeScript type-checking (`tsc --noEmit`) |
-| `npx eslint .` | Runs ESLint across the codebase |
-| `node --experimental-strip-types firestore.rules.test.ts` | Executes the Firestore Security Rules & adversarial payload test suite |
+| `npm run lint:rules` | Runs ESLint + Firebase Security Rules lint (`eslint .`) |
+| `npm run test:rules` | Executes the Firestore Security Rules & adversarial payload test suite |
 
 ---
 
@@ -203,9 +218,12 @@ Open **http://localhost:3000/** in your browser.
 
 ---
 
-## Documentation & License
+## Documentation, Governance & License
 
+- [LICENSE](LICENSE) — MIT Open Source License
 - [SECURITY.md](SECURITY.md) — Privacy model, secret management, and Firestore rule invariants
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Developer workflow, UI/motion constraints, and PR checklist
-- [ProofCraft- Master Feature & QA.md](ProofCraft-%20Master%20Feature%20%26%20QA.md) — Living QA tally checklist
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Community Contributor Covenant v2.1
+- [CHANGELOG.md](CHANGELOG.md) — Version history and release highlights
+- [ProofCraft- Master Feature & QA.md](ProofCraft-%20Master%20Feature%20%26%20QA.md) — End-to-end feature & QA checklist
 - [src/README.md](src/README.md) — Frontend & server code organization
